@@ -1,0 +1,51 @@
+# dependencies
+node_modules/
+.npm/
+
+# local database
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# environment
+.env
+.env.*
+!.env.example
+# The Telegram credentials. `.env.*` does not match this name, so it is listed
+# in full: a bot token committed once is a bot token leaked forever.
+config.env
+!config.env.example
+
+# logs
+*.log
+npm-debug.log*
+yarn-error.log*
+logs/
+
+# build and coverage
+dist/
+build/
+coverage/
+.nyc_output/
+
+# editors and os
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# claude code
+.claude/
+
+# scratch notes
+# Personal working notes kept beside the code rather than in it. Nothing here
+# is part of the app, and the repo is public.
+next.md
+
+# Specs and prompts kept on this machine only: they can carry screenshots of the
+# live ledger, and this repository is public.
+_NEXT_GEN/

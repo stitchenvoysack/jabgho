@@ -1,0 +1,275 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ETH Roundtrip</title>
+    <meta name="description" content="Track stablecoin borrow, ETH, cbBTC, WBTC, SOL or PSOL buy and sell, and repay cycles on Aave, Ether.fi, Morpho, Jupiter and Kamino." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#9896ff" />
+    <!-- Behind sign-in, so nothing should try to index or preview it. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- A file, not an inline script: production's CSP admits inline scripts by
+         hash, so every edit to one broke it until nginx was told the new hash.
+         Synchronous, so it still runs before first paint. -->
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <header class="header">
+      <div class="shell header__inner">
+        <a class="brand" href="/">
+          <img class="brand__mark" src="/ETHRoundtrip_logo_96.png" alt="" width="24" height="24" />
+          <span class="brand__name">ETH Roundtrip</span>
+        </a>
+        <nav class="nav">
+          <a class="nav__link is-active" href="#trades" data-view="trades" aria-current="page">Trades</a>
+          <a class="nav__link" href="#stats" data-view="stats">Stats</a>
+          <a class="nav__link" href="#alerts" data-view="alerts">Alerts</a>
+        </nav>
+        <!--
+          What BTC, ETH, SOL and PSOL cost, a row each, written from JS. In the header rather than in the hero
+          because the header is outside the view sections, so one ticker
+          serves every tab. aria-live is off on purpose: a figure that rewrites
+          itself every few minutes must not interrupt whatever is being read.
+        -->
+        <div class="ticker" id="price-ticker" aria-live="off"></div>
+        <!-- Help, theme and account, kept close: at the header's 28px gap the
+             theme button stood apart from the account menu. -->
+        <div class="header__actions">
+        <a class="btn btn--icon" id="docs-link" href="/docs" target="_blank" rel="noopener" data-tip="Online Docs (opens in a new window)">
+          <span class="sr-only">Online Docs (opens in a new window)</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4" /><path d="M12 17.3h.01" />
+          </svg>
+        </a>
+        <button class="btn btn--icon" id="theme-toggle" type="button" data-tip="Switch theme">
+          <span class="sr-only">Switch theme</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true" id="theme-icon"></svg>
+        </button>
+        <!-- The signed-in reader's menu (public/account.js): who, Wallets, Settings,
+             Log out. Wallets lives here rather than in the nav: the nav holds
+             the ledger's views, this menu what belongs to the reader. -->
+        <div class="account" id="account">
+          <button class="btn btn--icon" id="account-button" type="button" data-tip="Account" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+            <span class="sr-only">Account</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
+            </svg>
+          </button>
+          <div class="account__menu" id="account-menu" role="menu" aria-labelledby="account-button account-name account-email" hidden>
+            <!-- Named in the menu's label: as presentation inside role=menu,
+                 a screen reader never heard who was signed in. -->
+            <div class="account__who" role="presentation">
+              <div class="account__name" id="account-name"></div>
+              <div class="account__email" id="account-email"></div>
+            </div>
+            <a class="account__item" role="menuitem" href="#wallets" data-account-item="wallets" tabindex="-1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 7.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-3.5" /><path d="M4 7.5h15a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-4.5a2.5 2.5 0 0 1 0-5H20" /><circle cx="15" cy="14" r="0.6" fill="currentColor" />
+              </svg><span>Wallets</span>
+            </a>
+            <a class="account__item" role="menuitem" href="#account" data-account-item="settings" tabindex="-1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg><span>Settings</span>
+            </a>
+            <!-- A separator, not an item: the arrow keys walk the menuitems only. -->
+            <div class="account__sep" role="separator"></div>
+            <button class="account__item account__item--danger" role="menuitem" type="button" data-account-item="signout" tabindex="-1">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" />
+              </svg><span>Log out</span>
+            </button>
+          </div>
+        </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- The page's heading, for a screen reader's outline. Outside the hero,
+         which shows on Trades only, so every view keeps it. -->
+    <h1 class="sr-only">ETH Roundtrip</h1>
+
+    <!-- The Trades tab's years (renderTradesYears); hidden on the other views. -->
+    <nav class="trades-years" id="trades-years" aria-label="Trades by year" hidden>
+      <div class="shell" id="trades-years-mount"></div>
+    </nav>
+
+    <section class="hero">
+      <div class="shell">
+        <!-- Its own element inside the shell, not the shell itself: on Trades it
+             is the folder under the year tabs, and its border lines up with
+             theirs only inside the shell's gutter. -->
+        <div class="hero__inner">
+          <div class="stats" id="hero-stats"></div>
+        </div>
+      </div>
+    </section>
+
+    <main class="main">
+      <div class="shell">
+        <section id="view-trades">
+        <div class="toolbar toolbar--history">
+          <h2 class="toolbar__title">History</h2>
+          <div class="toolbar__filter" id="trade-filter"></div>
+          <button class="btn btn--primary" id="new-trade" type="button" aria-expanded="false" aria-controls="new-trade-card">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New trade
+          </button>
+          <!-- After New trade, which sits on the status chips' line: placed
+               before it, Tab went through the whole platform row first. -->
+          <div class="toolbar__filter toolbar__filter--platform" id="platform-filter"></div>
+        </div>
+
+        <section class="card" id="new-trade-card" hidden>
+          <div class="card__head new-trade__head">
+            <h3 class="card__title">New trade: <strong>borrow</strong></h3>
+            <span class="new-trade__on" aria-hidden="true">on</span>
+            <div id="new-trade-platform"></div>
+            <div id="new-trade-wallet" class="new-trade__wallet-mount"></div>
+            <div id="new-trade-side" class="new-trade__wallet-mount"></div>
+          </div>
+          <div class="card__body">
+            <form id="borrow-form" novalidate></form>
+          </div>
+        </section>
+
+        <section class="card">
+          <div id="table-mount"></div>
+        </section>
+        </section>
+
+        <section id="view-stats" hidden>
+          <div class="toolbar">
+            <h2 class="toolbar__title">Stats</h2>
+          </div>
+          <div id="stats-mount"></div>
+        </section>
+
+        <section id="view-alerts" hidden>
+          <div class="toolbar">
+            <h2 class="toolbar__title" id="alerts-title" tabindex="-1">Alerts</h2>
+            <!--
+              In the toolbar rather than under the table, so an action that
+              empties the table does not scroll away with it. Hidden until
+              there is something to delete; renderAlerts owns that.
+            -->
+            <button class="btn btn--sm btn--danger" id="delete-all-alerts" type="button" hidden>
+              Delete all alerts
+            </button>
+          </div>
+          <section class="card">
+            <div id="alerts-mount"></div>
+          </section>
+        </section>
+
+        <section id="view-wallets" hidden>
+          <div class="toolbar">
+            <h2 class="toolbar__title">Wallets</h2>
+          </div>
+          <!--
+            Folds as the Stats cards do (`toggleCollapse`, key `addresses`),
+            closed until opened and then remembered; `syncAddressesFold` sets
+            it from the saved state at boot.
+          -->
+          <section class="card card--collapsible" id="addresses-card">
+            <h3 class="card__heading"><button class="card__head card__toggle" type="button" id="addresses-toggle"
+              data-collapse="addresses" aria-expanded="false" aria-controls="collapse-addresses" aria-labelledby="addresses-title">
+              <span class="card__title" id="addresses-title">Addresses</span><span class="muted" id="addresses-count"></span>
+              <svg class="card__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button></h3>
+            <div id="collapse-addresses" hidden>
+            <div class="card__body">
+              <p class="wallets__note muted">
+                The wallets you trade from, each under a name, on Ethereum, Base, Arbitrum, Optimism or Solana. A trade names one after its platform, on its Borrowed card.
+              </p>
+              <!--
+                Outside the list's mount on purpose, and filled once by JS: a price
+                landing redraws the view, and must not take a half-pasted address
+                with it.
+              -->
+              <form id="wallet-form" data-wallet-form="add" novalidate></form>
+            </div>
+            <div id="wallets-mount"></div>
+            </div>
+          </section>
+          <section class="card" aria-labelledby="onchain-title">
+            <div class="card__head sim-head">
+              <h3 class="card__title" id="onchain-title">Onchain Data</h3>
+              <span class="sim-scan__count muted" id="sim-scan-count" aria-live="polite"></span>
+              <button class="btn btn--primary btn--sm sim-scan" type="button" data-sim-scan
+                data-tip="Gather transaction hashes for each activity">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" />
+                </svg>
+                <span class="sim-scan__label">Get onchain data</span>
+              </button>
+              <!-- The scan's progress, drawn over the divider under the title. -->
+              <div class="sim-progress" id="sim-progress" role="progressbar" aria-label="Getting onchain data"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span class="sim-progress__bar"></span></div>
+            </div>
+            <div class="card__body">
+              <p class="wallets__note muted">Every trade is listed under its corresponding wallet, as displayed in the Trades tab.</p>
+              <div id="onchain-mount"></div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Settings (public/account.js): reached from the account menu, as
+             Wallets is. `#account`, since `#settings` is an old name of Wallets. -->
+        <section id="view-account" hidden>
+          <div class="toolbar">
+            <h2 class="toolbar__title">Settings</h2>
+            <!-- A shortcut to each card, drawn from account.js's CARDS. -->
+            <nav class="acct-jumps filterbar" id="account-jumps" aria-label="Settings sections"></nav>
+          </div>
+          <div id="account-mount"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="shell footer__inner">
+        <span class="footer__line">
+          &copy; 2026 &middot; <span id="version">v4.2.1</span> - Built by
+          <a href="https://pdiomede.com" target="_blank" rel="noopener noreferrer">Paolo Diomede</a>
+        </span>
+      </div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!--
+      The price alert window. Empty here and written from JS, for the same
+      reason the toast above it is: the trades table is re-rendered wholesale
+      on every change, and anything living inside it would be torn out from
+      under the user mid-typing.
+    -->
+    <dialog class="modal" id="alert-dialog" aria-labelledby="alert-dialog-title"></dialog>
+
+    <!--
+      The confirmation window. A second dialog rather than a mode of the one
+      above, because a delete can be confirmed from inside that one, and a
+      dialog cannot be opened on top of itself.
+    -->
+    <dialog class="modal" id="confirm-dialog" aria-labelledby="confirm-dialog-title"></dialog>
+
+    <!-- "Confirm it is you" before a passkey is added or removed (account.js). -->
+    <dialog class="modal" id="account-dialog" aria-labelledby="account-dialog-title"></dialog>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

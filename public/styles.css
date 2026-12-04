@@ -1,0 +1,5228 @@
+/* 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh */
+/* ETH Roundtrip, the ledger.
+   Visual language sampled from app.aave.com: off white page, white cards at a
+   10px radius with a hairline ring, 8px buttons, Inter throughout. */
+
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-sunken: #f4f4f5;
+  --text: #0b0b0b;
+  /* Darkened from #6e7681, which read 4.18:1 on the grey tiles - under AA for
+     the 12px labels and sub-lines set in it. Now 5.3:1 there. */
+  --text-muted: #5f6670;
+  /* Decoration only - arrows, an ellipsis, a placeholder. At 2.4 to 2.6:1 on
+     the light surfaces it is too faint for anything that carries meaning:
+     the rate under a converted figure, the "of which" labels, a field's unit
+     and the `?` hint all read in --text-muted instead. */
+  --text-faint: #9aa0aa;
+  --hairline: rgba(0, 0, 0, 0.08);
+  --hairline-strong: rgba(0, 0, 0, 0.14);
+  /* A field's edge, and on hover. Stronger than the hairline in both themes:
+     at 0.08 a white field on a white card was hard to find. */
+  --field-border: rgba(0, 0, 0, 0.17);
+  --field-border-hover: rgba(0, 0, 0, 0.26);
+  --ring: 0 2px 4px rgba(0, 0, 0, 0.03), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --ring-raised: 0 8px 24px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  /* The chosen segment of the year control: lighter than the sunken track it
+     sits in, in each theme. */
+  --segment-active: #ffffff;
+
+  --accent: #6b66ff;
+  --accent-soft: rgba(107, 102, 255, 0.12);
+  /* Text on a filled accent, and the fill that holds it at AA: white on the
+     accent read 4.23:1 here and 2.58:1 in the dark theme, on the pager's
+     current page. The ticker's window labels and its up and down figures sit
+     on the soft tints, and at 11.5px need 4.5:1 there too (3.4 to 4.4 before). */
+  --accent-strong: #5752e8;
+  --on-accent: #ffffff;
+  --chip-label: #5f6670;
+  --positive-on-soft: #18704b;
+  --negative-on-soft: #c0362c;
+  --positive: #1c7c54;
+  --positive-soft: rgba(28, 124, 84, 0.12);
+  --negative: #c0362c;
+  --negative-soft: rgba(192, 54, 44, 0.12);
+  /* Darkened from #9a6700: the "no rate" chip inside a grey tile read 3.81:1. */
+  --warn: #875a00;
+  --warn-soft: rgba(154, 103, 0, 0.12);
+
+  --btn-primary-bg: #101014;
+  --btn-primary-fg: #ffffff;
+
+  --radius-card: 10px;
+  --radius-field: 10px;
+  --radius-btn: 8px;
+  --radius-pill: 999px;
+
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+
+  /* 1320, from 1180 once the trades table had nine columns: at 1180 it no
+     longer fitted, and the Trade date's range ran under Amount. */
+  --shell: 1320px;
+}
+
+[data-theme="dark"] {
+  --bg: #1b2030;
+  --surface: #2b2d3e;
+  --surface-sunken: #23263a;
+  --text: #f1f1f3;
+  --text-muted: #a5a8b6;
+  --text-faint: #7f8398;
+  --hairline: rgba(255, 255, 255, 0.1);
+  --hairline-strong: rgba(255, 255, 255, 0.2);
+  /* Brighter than the hairline here too: at 0.1 an idle field's edge was
+     barely there on the dark card. */
+  --field-border: rgba(255, 255, 255, 0.19);
+  --field-border-hover: rgba(255, 255, 255, 0.3);
+  --ring: 0 2px 4px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --ring-raised: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --segment-active: #3d4057;
+
+  --accent: #9896ff;
+  --accent-soft: rgba(152, 150, 255, 0.18);
+  --positive: #4ade80;
+  --positive-soft: rgba(74, 222, 128, 0.16);
+  --negative: #ff7a70;
+  --negative-soft: rgba(255, 122, 112, 0.16);
+  --warn: #e3b341;
+  --warn-soft: rgba(227, 179, 65, 0.16);
+
+  --btn-primary-bg: #f1f1f3;
+  --btn-primary-fg: #15161d;
+
+  --accent-strong: #9896ff;
+  --on-accent: #15161d;
+  --chip-label: #bfc2ce;
+  --positive-on-soft: #4ade80;
+  --negative-on-soft: #ff8a81;
+}
+
+/* ------------------------------------------------------------------ base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* data-theme sits on <html> itself, so the dark rule has to match :root.
+   Descendant selectors never applied, which left native controls such as the
+   date picker and the scrollbars rendering light while the page was dark. */
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  accent-color: var(--accent);
+}
+
+/* Every other anchor rule in this file keys on where the link sits - `a.brand`,
+   `.nav__link`, `.footer a`, `.footer__line a` - so a link that belongs to none
+   of those places, such as the one the Summary note writes, matched nothing and
+   fell through to the browser default: the single blue underline in the
+   product. This is the rule for a link that is only a link.
+
+   What keeps those four overriding it is that each sets `text-decoration: none`
+   and sits later in the file - not that they outrank it. Three are the same
+   specificity as `a:hover` (0,1,1) and `.nav__link` is lower, so source order is
+   what settles them. Moving this block below them would change brand and footer
+   hover.
+
+   Solid, not the dotted underline of `.th-tip`. Dotted already means "this can
+   be asked what it means, and stays where it is", and a dozen of those markers
+   sit in the same view as the note - the same treatment cannot also mean "this
+   opens a new tab", least of all on a touch screen where neither of them has a
+   hover state to tell them apart.
+
+   Drawn in `--text-muted` rather than `--text-faint`: with the text itself
+   taking the colour of what it sits in, the underline is the only thing saying
+   this is a link, and `--text-faint` on the light background is 2.5:1, under
+   the 3:1 WCAG 1.4.11 asks of exactly that cue. `--text-muted` is 4.4:1 light
+   and 6.9:1 dark. */
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--text-muted);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+/* The theme switch is deliberately instant: no transition on the page
+   background or the cards. Easing it leaves the backdrop out of step with the
+   surfaces, which flashes grey part way through the change. */
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.shell {
+  width: 100%;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.pos {
+  color: var(--positive);
+}
+
+.neg {
+  color: var(--negative);
+}
+
+/* Neither up nor down: a figure whose digits are all zero once rounded. It
+   takes the ordinary text colour rather than staying unclassed, so that the
+   absence of red or green is a decision in this file rather than an accident
+   of no rule matching. */
+.flat {
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- header */
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+  backdrop-filter: saturate(180%) blur(6px);
+}
+
+/* 74px: the ticker's four rows come to 70px. It was 58px while there were
+   three; PSOL's row under SOL made the header 16px taller, by the owner's
+   choice over smaller rows. */
+.header__inner {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 74px;
+}
+
+.header__actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+
+/* The header's buttons explain themselves in the app's own tooltip, at once,
+   rather than in a native title a second later. They sit at the right edge, so
+   each bubble hangs from the button's right side and grows left. */
+.header__actions [data-tip] {
+  position: relative;
+}
+
+.header__actions [data-tip]::after {
+  left: auto;
+  right: 0;
+  max-width: none;
+  white-space: nowrap;
+}
+
+/* Not over the account menu it just opened. */
+#account-button[aria-expanded="true"]::after {
+  display: none;
+}
+
+/* A touch screen keeps :hover on what was tapped; these are actions, so there
+   the bubble shows only to the keyboard. */
+@media (hover: none) {
+  .header__actions [data-tip]:hover:not(:focus-visible)::after {
+    display: none;
+  }
+}
+
+/* A price's age, under the price itself. */
+.ticker__price[data-tip] {
+  position: relative;
+}
+
+.ticker__price[data-tip]::after {
+  right: 0;
+  max-width: none;
+  white-space: nowrap;
+  font-variant-numeric: normal;
+}
+
+/* The bell sits at the right of its card's head; the quantity is the right
+   edge of its column. Both bubbles grow left from there. */
+.alert-bell[data-tip],
+.asset-cell[data-tip] {
+  position: relative;
+}
+
+.alert-bell[data-tip]::after,
+.asset-cell[data-tip]::after {
+  right: 0;
+  max-width: none;
+  white-space: nowrap;
+}
+
+/* Above the quantity, as the side's arrow does: the trades table scrolls
+   sideways at some widths, and its box clips what hangs below its last row. */
+.asset-cell[data-tip]::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+/* The docs button is a link drawn as a button. */
+a.btn--icon {
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* The brand is a link back to the public page, so it must not look like body
+   copy that happens to be underlined. */
+a.brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A figure that needs a sentence to be read correctly carries it here rather
+   than in a longer label that would wrap the row. It is a real button so the
+   sentence can be reached by keyboard and by tap, neither of which a native
+   title ever allowed. Pressing it does nothing; CSS draws the bubble. */
+.kv__hint {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+  vertical-align: 1px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.kv__hint:hover,
+.kv__hint:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.brand__mark {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.nav__link {
+  position: relative;
+  padding: 6px 10px;
+  border-radius: var(--radius-btn);
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.nav__link:hover {
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+
+.nav__link.is-active {
+  color: var(--text);
+}
+
+.nav__link.is-active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  /* On the header's bottom edge: the link ends 20.5px above it in the 74px
+     row (12.5px in the 58px one before PSOL's ticker row). At -19px it hung
+     below the hairline and, the header being sticky, was drawn across
+     whatever scrolled under it. */
+  bottom: -20.5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ---------------------------------------------------------------- ticker */
+
+/*
+ * What BTC, ETH, SOL and PSOL cost (`TICKER_MARKETS`), in the header, a row each.
+ * `.nav` carries `margin-right: auto`, so this and the theme toggle sit
+ * together on the right with nothing else to say.
+ *
+ * Empty until a price arrives, and hidden while it is, so a price service that
+ * never answers leaves a header that looks exactly as it did before. Four
+ * rows of compact badges - 16px each, 2px apart - come to 70px, inside the
+ * 74px header; at the two rows' 21px and 4px, a third row, SOL's, took the
+ * 58px header to 72px and ETH's was cut off at the top of the window.
+ */
+/* One grid for every market, a column per figure - the price, then 1h, 24h
+   and 7d - so they line up from row to row. Each row laid out on its own put
+   SOL's badges a price's width to the right of BTC's and ETH's above them.
+   A row is `display: contents` and each badge names its column, so one a
+   market lacks (CoinGecko's null) leaves its cell empty, not the next one
+   moved into it. */
+.ticker {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticker:empty {
+  display: none;
+}
+
+.ticker__row {
+  display: contents;
+}
+
+.ticker__price {
+  grid-column: 1;
+  justify-self: end;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.ticker__chip[data-window="1h"] {
+  grid-column: 2;
+}
+
+.ticker__chip[data-window="24h"] {
+  grid-column: 3;
+}
+
+.ticker__chip[data-window="7d"] {
+  grid-column: 4;
+}
+
+/*
+ * Built on the shape `.chip` sets rather than `.pill`, which injects a 6px dot
+ * through `.pill::before` that would have to be undone here.
+ */
+.ticker__chip {
+  display: inline-flex;
+  /* As wide as its column, the label at the left and the figure at the right,
+     so the figures' last digits line up down the column too. */
+  justify-self: stretch;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 5px;
+  padding: 1px 8px;
+  line-height: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The window's name is the label, not the figure, so it stays quiet while the
+   percentage beside it takes the colour - quiet by weight and colour, at AA:
+   the 0.85 opacity it also had took it to 3.4:1. */
+.ticker__win {
+  color: var(--chip-label);
+  font-weight: 500;
+}
+
+.ticker__chip--pos {
+  background: var(--positive-soft);
+  color: var(--positive-on-soft);
+}
+
+.ticker__chip--neg {
+  background: var(--negative-soft);
+  color: var(--negative-on-soft);
+}
+
+/* A movement too small to show. It keeps the plain chip colours rather than
+   being painted up or down, because `0.0%` is neither. */
+.ticker__chip--flat {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------- buttons */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--ring);
+  font: inherit;
+  font-weight: 500;
+  letter-spacing: -0.006em;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.btn:hover {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.07), 0 0 0 1px var(--hairline-strong);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--hairline), 0 0 0 4px var(--accent-soft);
+}
+
+.btn--primary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: none;
+}
+
+.btn--primary:hover {
+  opacity: 0.88;
+  box-shadow: none;
+}
+
+.btn--ghost {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  padding: 7px 10px;
+}
+
+.btn--ghost:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.btn--danger {
+  color: var(--negative);
+}
+
+.btn--sm {
+  padding: 6px 11px;
+  font-size: 13px;
+}
+
+.btn--icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  flex: none;
+}
+
+.btn[disabled],
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------ hero */
+
+.hero {
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+  padding: 30px 0 32px;
+}
+
+/* The year picker on Trades and Stats, as a segmented control: a sunken track
+   with the chosen year a lighter segment in it, left above the panel the year
+   scopes. Its class is still `years--folders`, from when each year was a
+   file-folder tab: `syncYearsOverflow`, the scroll restore and
+   `body.trades-folder` read it. On the page's own background, as before. */
+.trades-years {
+  padding-top: 26px;
+  padding-bottom: 12px;
+}
+
+/* Two classes: the pill box's own `.years` rule comes later in the file. */
+.years.years--folders {
+  display: flex;
+  /* As wide as its years, never wider than the page: the track hugs them on
+     the left, as the tabs did. */
+  width: fit-content;
+  max-width: 100%;
+  /* One line, scrolled: wrapped, a second row of years broke the track in two. */
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+  box-shadow: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.years--folders .years__tab {
+  flex: none;
+  min-width: 64px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  box-shadow: none;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.years--folders .years__tab:hover:not(.is-active) {
+  background: var(--hairline);
+  color: var(--text);
+}
+
+.years--folders .years__tab.is-active {
+  background: var(--segment-active);
+  color: var(--text);
+  box-shadow: var(--ring);
+}
+
+/* A year just picked (`markChosen`): the click redraws the control, so the
+   new segment has nothing to transition from and fades in instead. */
+.years--folders .years__tab.is-chosen {
+  animation: segment-in 0.15s ease;
+}
+
+@keyframes segment-in {
+  from {
+    background-color: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+  }
+}
+
+/* Windows' high-contrast mode drops backgrounds and shadows, which are all
+   that mark the chosen year now that it is no taller than the others, as the
+   open folder tab was. An outline it keeps, in its own highlight colour. */
+@media (forced-colors: active) {
+  .years--folders .years__tab.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .years--folders .years__tab {
+    transition: none;
+  }
+
+  .years--folders .years__tab.is-chosen {
+    animation: none;
+  }
+}
+
+/* More years than the width holds: the row fades out at an edge with more
+   beyond it, so the scroll that has no scrollbar still shows. */
+.years.years--folders.fade-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+
+.years.years--folders.fade-left {
+  mask-image: linear-gradient(to right, transparent, #000 48px);
+}
+
+.years.years--folders.fade-left.fade-right {
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+/* Inside the segment, not around it: the track scrolls, and a ring drawn
+   outside a tab was cut off at its top. The open tab too, which the pills' own
+   `.years__tab.is-active:focus-visible`, later in the file and as specific,
+   took back to an outer ring. */
+.years--folders .years__tab:focus-visible,
+.years--folders .years__tab.is-active:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The panel the year scopes, under the year control. Stats draws it in one
+   (`.folder`); Trades in two halves below, because its tiles sit in the hero
+   and its History in `<main>`. */
+.folder {
+  padding: 24px 28px 28px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+/* Trades' panel, while its year bar shows (`body.trades-folder`, set by
+   renderTradesYears): one border from under the year control to under the table, drawn
+   as two flush halves of the same width - the tiles in the hero, History in
+   `<main>` - so no element moves. The year scopes both, and the folder says so. */
+.trades-folder .hero {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.trades-folder .hero .hero__inner {
+  padding: 26px 28px 22px;
+  border: 1px solid var(--hairline-strong);
+  border-bottom: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--surface);
+}
+
+.trades-folder .main {
+  padding-top: 0;
+}
+
+.trades-folder #view-trades {
+  padding: 0 28px 28px;
+  border: 1px solid var(--hairline-strong);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--surface);
+}
+
+/* The divider between the tiles and History, inside the folder's padding. */
+.trades-folder #view-trades > .toolbar {
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* A phone: smaller segments and a tighter panel, the rest as it is. */
+@media (max-width: 760px) {
+  .trades-years {
+    padding-top: 18px;
+  }
+
+  .years--folders .years__tab {
+    min-width: 56px;
+    padding: 6px 12px;
+    font-size: 13.5px;
+  }
+
+  .folder {
+    padding: 18px 16px 20px;
+  }
+
+  .trades-folder .hero .hero__inner {
+    padding: 18px 16px 16px;
+  }
+
+  .trades-folder #view-trades {
+    padding: 0 16px 20px;
+  }
+
+  .trades-folder #view-trades > .toolbar {
+    padding-top: 16px;
+  }
+}
+
+.hero__inner {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+/* The hero's only content since its title and description went, so it starts
+   at the left edge, in line with History under it, rather than pushed right. */
+.stats {
+  display: flex;
+  gap: 34px;
+  flex-wrap: wrap;
+}
+
+.stat__label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.stat__value {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Privacy mode's eye, after the last tile's figure (`privacyToggle`). Inline
+   in the 24px value and centred on it. Not positioned itself: its bubble
+   hangs from the tile (`.stat` is relative), no wider than it, as the "no
+   rate" chip's does. Hung from the button it ran past the right edge
+   wherever the tile sat near it, 470px out on a 375px phone. */
+.privacy-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--text-muted);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.privacy-toggle:hover,
+.privacy-toggle:focus-visible {
+  color: var(--text);
+}
+
+.privacy-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.privacy-toggle[data-tip]::after {
+  left: 0;
+  right: auto;
+  max-width: 100%;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+/* A touch screen keeps :hover on what was last tapped, so the bubble stayed
+   up after the tap; this is an action, so there it shows only to the keyboard. */
+@media (hover: none) {
+  .privacy-toggle[data-tip]:hover:not(:focus-visible)::after {
+    display: none;
+  }
+}
+
+/* A hidden figure: dots in the muted colour, never the gain's green or red. */
+.stat__mask {
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+}
+
+/* Under Open positions: the estimated gain, then each position's share of it,
+   smaller and quieter, with every figure keeping its own colour. */
+.stat__sub {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat__sub + .stat__sub {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Each open position's estimate, two to a row: id, figure, id, figure. The
+   figures right-aligned so they read down the column, and a wider gap before
+   the second pair so the two read as separate positions. Sized to its
+   columns, so the tile is no wider for four positions than for two. */
+.stat__grid {
+  display: grid;
+  grid-template-columns: repeat(2, auto auto);
+  justify-content: start;
+  column-gap: 6px;
+}
+
+.stat__grid > :nth-child(even) {
+  text-align: right;
+}
+
+.stat__grid > :nth-child(4n + 3) {
+  padding-left: 14px;
+}
+
+/* Why the estimate is a dash or rough: a market with no price, or an old one.
+   In the warning colour, since it qualifies the figure above it, and allowed
+   to wrap rather than widen the tile. */
+.stat__sub.stat__note {
+  max-width: 260px;
+  color: var(--warn);
+}
+
+/* ------------------------------------------------------------------ main */
+
+.main {
+  flex: 1;
+  padding: 24px 0 56px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar__title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-right: auto;
+}
+
+/* History's toolbar: the title, its status chips beside it and New trade at
+   the right on one line, as the title alone is on every other view's toolbar,
+   and the platform chips under the status chips, starting on their edge. A
+   grid, because in a wrapping row the second line started back under the
+   title. A row with no chips (before the ledger loads, or an empty one) takes
+   no line. */
+.toolbar--history {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 20px;
+  row-gap: 8px;
+}
+
+.toolbar--history .toolbar__title {
+  grid-area: 1 / 1;
+  margin-right: 0;
+}
+
+.toolbar--history #trade-filter {
+  grid-area: 1 / 2;
+}
+
+.toolbar--history #platform-filter {
+  grid-area: 2 / 2;
+}
+
+.toolbar--history #new-trade {
+  grid-area: 1 / 3;
+}
+
+.toolbar__filter:empty {
+  display: none;
+}
+
+/* On a phone the chips and New trade do not fit beside the title: the title
+   and New trade keep the first line, and each row of chips a line of its own
+   under them. */
+@media (max-width: 760px) {
+  .toolbar--history {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .toolbar--history #new-trade {
+    grid-area: 1 / 2;
+  }
+
+  .toolbar--history #trade-filter {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 4px;
+  }
+
+  .toolbar--history #platform-filter {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+}
+
+/* Coloured as the status pills are (.pill--*): faint until pressed, then the
+   pill's own soft background. Borrowed is the accent, as its pill (OPEN) and SOLD are. */
+.filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fchip {
+  --fc: var(--text-muted);
+  --fc-soft: var(--surface-sunken);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--fc);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.fchip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.fchip--all::before {
+  display: none;
+}
+
+.fchip--closed { --fc: var(--positive); --fc-soft: var(--positive-soft); }
+.fchip--open { --fc: var(--accent); --fc-soft: var(--accent-soft); }
+.fchip--holding { --fc: var(--warn); --fc-soft: var(--warn-soft); }
+.fchip--all { --fc: var(--text); }
+
+/* The platform row: each app's logo where a status chip has its dot, and the
+   text's own colour, as All's, since an app has no status colour to borrow. */
+.fchip--platform { --fc: var(--text); }
+
+.fchip--platform::before {
+  display: none;
+}
+
+.fchip--platform .platform-mark,
+.fchip--platform .platform-mark img {
+  width: 14px;
+  height: 14px;
+}
+
+.fchip--platform .platform-mark__none {
+  width: 12px;
+  height: 12px;
+}
+
+.fchip:hover {
+  background: var(--fc-soft);
+}
+
+.fchip[aria-pressed="true"] {
+  background: var(--fc-soft);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--fc);
+}
+
+.fchip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.fchip[aria-pressed="true"]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--fc), 0 0 0 3px var(--accent-soft);
+}
+
+.fchip__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* After the rules above, which it must win over. At full size the four came
+   to 388px, and inside the Trades folder a 375px phone leaves them 309 and a
+   360px one 294: Holding took a line of its own even with one-digit counts.
+   Sized so the four fit with three-digit counts, as the All tab of a long
+   ledger has, down to 360px (293px at 375, 282 at 360): the dot goes, since
+   each chip's words are in its status's colour already, and below 370px the
+   text is a half point smaller. Below 360px, two by two. */
+@media (max-width: 760px) {
+  .filterbar {
+    gap: 4px;
+  }
+
+  .fchip {
+    gap: 3px;
+    padding: 4px 5px;
+    font-size: 10.5px;
+    letter-spacing: 0;
+  }
+
+  .fchip::before {
+    display: none;
+  }
+}
+
+@media (max-width: 370px) {
+  .fchip {
+    font-size: 10px;
+  }
+}
+
+/* Below 360px (254px at 320) the four do not fit a line at any readable
+   size, and Holding sat alone on a second one: two by two instead, in equal
+   columns, whatever the counts. */
+@media (max-width: 359px) {
+  #trade-filter .filterbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #trade-filter .fchip {
+    justify-content: center;
+  }
+}
+
+/* Each chip's tip hangs under it, from its left edge: the chips sit at the
+   left of the toolbar with New trade far to their right, so a sentence has
+   room. Capped at a sentence's width, not the chip's, which would fold it into
+   a column of single words. */
+.fchip[data-tip] {
+  position: relative;
+}
+
+.fchip[data-tip]::after {
+  left: 0;
+  max-width: 280px;
+}
+
+/* A touch screen keeps :hover on the chip last tapped, so the bubble stayed
+   over the table after the filter had changed. The chips are actions, as the
+   years bar's buttons are, so there the tip shows to the keyboard only. */
+@media (hover: none) {
+  .fchip[data-tip]:hover:not(:focus-visible)::after {
+    display: none;
+  }
+}
+
+/* On a phone the chips fill the line, and a bubble from Holding's left edge
+   ran off the right of the screen: there every tip hangs from the left of
+   the row. */
+@media (max-width: 760px) {
+  .filterbar {
+    position: relative;
+  }
+
+  .fchip[data-tip] {
+    position: static;
+  }
+
+  .fchip[data-tip]::after {
+    max-width: min(280px, calc(100vw - 32px));
+  }
+}
+
+/* Deliberately does not clip its overflow: a tooltip on the last row of a card
+   has to be able to spill past the edge. The one thing the clip was holding in
+   was the trades table, whose hovered last row would otherwise square the
+   bottom corners, and that is handled on the table itself.
+
+   A card must also stay unpositioned. Giving it a position would create a
+   stacking context per card, and the next card down would then paint over the
+   tooltip hanging out of this one. */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--ring);
+}
+
+.card + .card {
+  margin-top: 16px;
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.card__title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-right: auto;
+}
+
+/* The pagers scroll their table back to the top of the view, which is under
+   the sticky header: the header row, and on a phone the sort bar and the
+   first trade, sat hidden behind it. The header is taller on a phone, where
+   the nav and the ticker take rows of their own. */
+/* On the page, so it holds for every scroll the browser makes for us - the
+   pagers' scroll to their table, and `focusInView` bringing a focused field
+   out from under the header. The header's own height, measured (`--header-h`,
+   kept by app.js): it is taller on a phone, where the nav and the four ticker
+   rows take lines of their own (201px on a 375px phone, 209px at 320px), and
+   taller again when a row wraps. A fixed 180px left the table's first 15px
+   under a 195px header after a page turn, and a field flagged by Save on a
+   phone took focus under the header. The fallbacks are for the moment before
+   it is measured. */
+html {
+  scroll-padding-top: calc(var(--header-h, 80px) + 8px);
+}
+
+@media (max-width: 760px) {
+  html {
+    scroll-padding-top: calc(var(--header-h, 201px) + 8px);
+  }
+}
+
+.card__body {
+  padding: 20px;
+}
+
+/* A card that folds: Stats' breakdown tables. The whole head
+   is the button, drawn as the head it replaces; closed, its hairline would
+   sit on the card's own edge, so it goes. */
+.card__heading {
+  margin: 0;
+  font: inherit;
+}
+
+.card__toggle {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  /* A button resets letter-spacing to normal, and `font` does not carry it:
+     without this the folding titles were set looser than the cards above. */
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-card);
+}
+
+.card--collapsible:not(.is-open) .card__toggle {
+  box-shadow: none;
+}
+
+.card--collapsible.is-open .card__toggle {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.card__toggle:hover .card__title {
+  color: var(--accent);
+}
+
+.card__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.card__chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.card--collapsible.is-open .card__chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card__chevron {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------- fields */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field__label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+/* The label, its required dot and its explanation marker. Also the anchor for
+   the marker's tooltip, like .kv is for a summary row: the bubble is capped at
+   the width of the field and drops over the input below it rather than off
+   the side of a narrow stage card. */
+.field__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* A required field. The optional Aave fees are the only ones without it. */
+.field__req {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--negative);
+}
+
+.control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.control input,
+.control select {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.control input::placeholder {
+  color: var(--text-faint);
+}
+
+.control input:hover,
+.control select:hover {
+  border-color: var(--field-border-hover);
+}
+
+.control input:focus,
+.control select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.control--suffix input {
+  padding-right: 52px;
+}
+
+.control--prefix input {
+  padding-left: 28px;
+}
+
+.control__prefix,
+.control__suffix {
+  position: absolute;
+  color: var(--text-muted);
+  font-size: 13px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.control__prefix {
+  left: 13px;
+}
+
+.control__suffix {
+  right: 13px;
+}
+
+/* Native calendar picker, restyled to match the rest of the fields. */
+.control input[type="date"] {
+  cursor: pointer;
+}
+
+.control input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  right: 11px;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.12s ease;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e7681' stroke-width='1.9' stroke-linecap='round'><rect x='3' y='5' width='18' height='16' rx='3'/><path d='M8 3v4M16 3v4M3 10h18'/></svg>");
+}
+
+[data-theme="dark"] .control input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(1.6);
+}
+
+.control input[type="date"]:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
+.control input[type="date"]::-webkit-inner-spin-button,
+.control input[type="number"]::-webkit-inner-spin-button,
+.control input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.control--select::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  width: 9px;
+  height: 9px;
+  border-right: 1.8px solid var(--text-muted);
+  border-bottom: 1.8px solid var(--text-muted);
+  transform: translateY(-2px) rotate(45deg);
+  pointer-events: none;
+}
+
+.control--select select {
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+/* The currency picker (`coinSelect` in app.js): a button drawn like the other
+   fields, and a list of coins with their artwork. The list is fixed to the
+   viewport so the trades table's scrolling wrapper cannot clip it. */
+.coin-select__trigger {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 36px 11px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.coin-select__trigger:hover {
+  border-color: var(--field-border-hover);
+}
+
+.coin-select__trigger:focus,
+.coin-select__trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.coin-select:has([aria-expanded="true"])::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+/* Two classes, to win over `.coin`, which comes later in this file. */
+.coin.coin--sm {
+  width: 20px;
+  height: 20px;
+  font-size: 8px;
+}
+
+.coin-select__ticker {
+  font-weight: 600;
+}
+
+.coin-select__placeholder {
+  color: var(--text-muted);
+}
+
+/* An invalid picker: the button stands in for the input the rule above
+   colours. */
+.field.is-invalid .coin-select__trigger {
+  border-color: var(--negative);
+  box-shadow: 0 0 0 3px var(--negative-soft);
+}
+
+/* What a trade bought, beside "Bought" in the card's heading: the picker
+   while the form is open, the logo and ticker once it is saved. It takes the
+   name's auto margin, so it sits against the name and Edit stays right. */
+.stage__head:has(.stage__asset, .stage__asset-badge) .stage__name {
+  margin-right: 0;
+}
+
+.stage__asset,
+.stage__asset-badge {
+  margin-right: auto;
+}
+
+.stage__asset {
+  width: 128px;
+  min-width: 0;
+}
+
+.stage__asset .coin-select__trigger {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
+}
+
+.stage__asset-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* On a white disc with a hairline ring, in both themes: ETH's logo is grey on
+   transparent and all but vanished on the dark surface. The padding keeps
+   the diamond's points inside the circle. `.coin.asset-art` because the
+   picker's art also carries `.coin--art`, which comes later and clears the
+   background. */
+.coin.asset-art,
+.asset-mark {
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--hairline);
+  object-fit: contain;
+}
+
+/* The new trade's heading: "New trade: borrow on [platform]". The title keeps
+   its weight off so the stage name can carry the bold. */
+.new-trade__head {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.new-trade__head .card__title {
+  margin-right: 0;
+  font-weight: 500;
+}
+
+.new-trade__head .card__title strong {
+  font-weight: 700;
+}
+
+.new-trade__on {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.new-trade__platform {
+  width: 190px;
+  max-width: 100%;
+}
+
+.new-trade__platform .coin-select__trigger {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+/* "from" and the wallet picker, and "open as" and the side picker, each wrap
+   as one item, so a narrow heading never leaves the word at the end of one
+   line and its picker on the next. An empty mount - no wallet saved - is not
+   drawn, so it takes no gap. */
+.new-trade__wallet-mount {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  max-width: 100%;
+}
+
+.new-trade__wallet-mount:empty {
+  display: none;
+}
+
+.new-trade__wallet {
+  width: 230px;
+}
+
+.new-trade__side {
+  width: 170px;
+}
+
+/* A trade's side: a green arrow up for a long, a red one down for a short,
+   in the picker, before the coin on the Trades table and in By Long/Short. */
+.side-arrow {
+  flex: none;
+}
+
+.side-arrow--long {
+  color: var(--positive);
+}
+
+.side-arrow--short {
+  color: var(--negative);
+}
+
+/* Holds the arrow's place on By Long/Short's Not recorded row, so its name
+   lines up with Long and Short above it. */
+.side-arrow--none {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}
+
+/* On the Trades table: its name as a tip, on hover or keyboard focus. */
+.side-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  cursor: help;
+}
+
+.side-mark[data-tip]::after {
+  /* Above the arrow, not below: where the table scrolls sideways (761px to
+     1380px) its box clips what hangs out of it, and the
+     last row's "Long" was cut off at the bottom. Above, even the first row's
+     has the header row's height to open into. */
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  /* The base rule caps a bubble at its anchor's width, and this anchor is the
+     16px arrow: "Short" was squeezed into a sliver. */
+  max-width: none;
+  white-space: nowrap;
+}
+
+/* A rollup's mark, where Ethereum has its logo: a letter on the chain's own
+   colour, the size of a coin. */
+.chain-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.chain-mark--base {
+  background: #0052ff;
+}
+
+.chain-mark--arbitrum {
+  background: #213147;
+  box-shadow: inset 0 0 0 1.5px #28a0f0;
+}
+
+.chain-mark--optimism {
+  background: #ff0420;
+}
+
+/* A wallet named on a Borrowed card: its chain's mark and its name on one
+   line. The mark is a flex item: `.coin` is a grid box, and inline it took a
+   line of its own above the name. A long name wraps beside it - unwrapped it
+   ran past the card and, on a phone, gave the page a sideways scroll. */
+.wallet-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  text-align: left;
+  /* The detail cell is nowrap, from the table: dropped from here, a long
+     name ran past the card and, on a phone, widened the page. */
+  white-space: normal;
+}
+
+.wallet-ref .coin,
+.wallet-ref .chain-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.wallet-ref .chain-mark {
+  font-size: 7.5px;
+}
+
+/* Ethereum's logo is dark on transparent and vanished on the dark theme's
+   card: on a white disc with a ring, as the asset marks are - wherever a
+   chain is drawn, the chain and wallet pickers too, which it was missing
+   from. Two classes, to win over `.coin--art`, which comes later and clears
+   the background. */
+.coin.chain-art {
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+}
+
+.wallet-ref__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The chain in an Onchain Data group's heading, centred on the line as the
+   name and the count are: an inline box there sat on the text's baseline,
+   above them. */
+.wallet-group__chain {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.wallet-ref__short {
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+/* Wallets > Onchain Data: one group per wallet, each a read-only copy of the
+   Trades table. `.row-static` takes the table's cells without `.row`'s
+   pointer and hover, since nothing happens on a click. */
+.wallet-group + .wallet-group {
+  margin-top: 18px;
+  padding-top: 18px;
+  /* A dotted rule between wallets, lighter than the card's own dividers. */
+  border-top: 1.5px dotted var(--hairline-strong);
+}
+
+.wallet-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 6px;
+  font: inherit;
+}
+
+.wallet-group__heading {
+  margin: 0;
+  font: inherit;
+}
+
+/* The heading is the button, as the Stats cards' is: the whole line opens
+   the group, and the chevron at its end says which way it is. */
+.wallet-group__toggle {
+  width: 100%;
+  padding: 6px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: none;
+  color: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wallet-group__toggle:hover .wallet-group__title {
+  color: var(--accent);
+}
+
+.wallet-group__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.wallet-group__chevron {
+  margin-left: auto;
+}
+
+.wallet-group.is-open .wallet-group__chevron {
+  transform: rotate(180deg);
+}
+
+/* A name with no space to wrap at breaks anywhere: forty characters of one
+   word held the heading's line open and widened the page on a phone. */
+.wallet-group__title {
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* A hardware wallet, drawn: an upright rounded body, a screen across its top
+   and two buttons under it, in the text colour so it reads in both themes.
+   No wallet gets the same outline dashed and empty. */
+.wallet-icon {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1.6px solid var(--text-muted);
+  border-radius: 3px 3px 5px 5px;
+}
+
+.wallet-icon::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+.wallet-icon::after {
+  content: '';
+  position: absolute;
+  bottom: 2.5px;
+  left: 2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  box-shadow: 4.6px 0 0 var(--text-muted);
+}
+
+.wallet-icon--none {
+  border-style: dashed;
+}
+
+.wallet-icon--none::before,
+.wallet-icon--none::after {
+  content: none;
+}
+
+.wallet-group__count {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.wallet-group__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every group on one set of columns, shared through subgrid, so the parts of
+   each heading - wallet, name, address, chain, count, chevron - and of each
+   totals line stand one under another from wallet to wallet, whatever the
+   length of a name or a figure. Laid out in a row of their own per group,
+   they moved with each name. The totals line spans its columns by the
+   heading's: realized under the name and address, Closed under the chain,
+   Open under the count, Est. gain after. Below 761px the parts wrap as a
+   line again. */
+@media (min-width: 761px) {
+  .wallet-groups {
+    display: grid;
+    grid-template-columns: auto auto auto auto auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .wallet-group,
+  .wallet-group__heading,
+  .wallet-group__head,
+  .wallet-group__totals {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  .wallet-group__totals {
+    column-gap: inherit;
+  }
+
+  .wallet-group__totals > :nth-child(1) {
+    grid-column: 1 / 4;
+  }
+
+  .wallet-group__totals > :nth-child(4) {
+    grid-column: 6 / -1;
+  }
+
+  .wallet-group__chevron {
+    grid-column: -2;
+    justify-self: end;
+  }
+
+  .wallet-group > .table-scroll,
+  .wallet-group__empty {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Get onchain data, at the right of the Onchain Data title, and the scan's
+   progress along the divider under it. */
+.sim-head {
+  position: relative;
+  flex-wrap: wrap;
+}
+
+.sim-scan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-scan[data-tip] {
+  position: static;
+}
+
+/* From the head's right edge, growing left, under the button. */
+.sim-scan[data-tip]::after {
+  left: auto;
+  right: 20px;
+  white-space: nowrap;
+}
+
+.sim-scan__count {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent-soft);
+}
+
+.sim-progress[hidden] {
+  display: none;
+}
+
+.sim-progress__bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-progress__bar {
+    transition: none;
+  }
+}
+
+/* A closed trade in Onchain Data opens into its slim cards. */
+.row-static--toggle {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.row-static--toggle:hover,
+.row-static--toggle.is-open {
+  background: var(--surface-sunken);
+}
+
+.row-static--toggle.is-open td {
+  box-shadow: none;
+}
+
+/* The four cards share their rows: each card spans three of the grid's
+   (heading, figures, transaction) and lays its own out on them (subgrid), so
+   across a row of cards the headings, the figures and the divider above each
+   transaction start at one height, whatever a card holds - Bought and Sold
+   have a taller heading for their asset, and the figures run to different
+   lengths. */
+.stages--sim .sim-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 10px;
+  align-content: start;
+}
+
+.stages--sim .sim-card .tx-line {
+  align-self: start;
+}
+
+/* The magnifier sits at the heading's right; its bubble hangs from the
+   heading, which is wide enough to hold "Find on Etherscan" on one line. */
+.sim-card .stage__head {
+  position: relative;
+}
+
+.sim-find {
+  margin-left: auto;
+  padding: 5px 7px;
+  line-height: 0;
+}
+
+.sim-find[data-tip] {
+  position: static;
+}
+
+.sim-find[data-tip]::after {
+  left: auto;
+  right: 0;
+  white-space: nowrap;
+}
+
+.sim-find:disabled,
+.sim-find[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Disabled buttons take no hover, so the reason it is off still shows. */
+.sim-find:disabled[data-tip] {
+  pointer-events: auto;
+}
+
+.tx-line {
+  /* The bubbles below hang from this line, which is as wide as the card. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  /* The detail cell inherits the table's nowrap (`.table tbody td` outranks
+     `.detail td`), so a reason - "No ETHERSCAN_API_KEY in config.env, so
+     E..." - ran on past the card's edge and was cut off there. */
+  white-space: normal;
+  margin-top: 12px;
+  padding-top: 10px;
+  box-shadow: inset 0 1px 0 var(--hairline);
+  font-size: 13px;
+}
+
+/* The hash, where it came from and the x on one row whatever the card's
+   width: wrapped, the x sat alone on a line of its own. The hash gives way. */
+.tx-line__row {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tx-line__hash {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--accent-strong);
+}
+
+.tx-line__source {
+  flex: none;
+}
+
+.tx-line__source {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.tx-line__clear {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+}
+
+.tx-line__clear[data-tip] {
+  position: static;
+}
+
+/* From the card's right edge, growing left, so it stays on the card. */
+.tx-line__clear[data-tip]::after {
+  left: auto;
+  right: 0;
+  white-space: nowrap;
+}
+
+.tx-line__note,
+.tx-line__reason {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* The stage checked against its transaction: a line each for a match, a
+   figure the chain has otherwise (with its Use button), or a doubt. */
+.tx-check {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tx-check--ok {
+  color: var(--positive-on-soft);
+}
+
+.tx-check--differs {
+  color: var(--warn);
+}
+
+.tx-check--muted {
+  color: var(--text-muted);
+}
+
+.tx-check__use {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tx-check__use[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A trade's stages that differ from the chain, under its dates in Onchain
+   Data, and the count beside each wallet's trades. */
+.row__differs,
+.wallet-group__differs {
+  color: var(--warn);
+}
+
+.row__differs[hidden] {
+  display: none;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tx-paste {
+  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
+}
+
+.tx-paste input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.tx-paste__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.wallet-group__empty {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* The card's own padding is the gutter here, not the table's. */
+.wallet-group__table thead th:first-child,
+.wallet-group__table tbody td:first-child {
+  padding-left: 0;
+}
+
+.wallet-group__table thead th:last-child,
+.wallet-group__table tbody td:last-child {
+  padding-right: 0;
+}
+
+.coin-select__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.coin-select__list {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 280px;
+  overflow-y: auto;
+  /* Its own scroll stays its own: reaching the end does not scroll the page,
+     which would close it. */
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border-radius: var(--radius-field);
+  box-shadow: var(--ring-raised);
+}
+
+.coin-select__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-btn);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.coin-select__option:hover,
+.coin-select__option.is-active {
+  background: var(--accent-soft);
+}
+
+.coin-select__check {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+  visibility: hidden;
+}
+
+.coin-select__option[aria-selected="true"] .coin-select__check {
+  visibility: visible;
+}
+
+.field__hint {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  min-height: 18px;
+  font-variant-numeric: tabular-nums;
+  /* The stage forms sit inside the trades table, whose cells are nowrap, and a
+     hint longer than the card ran straight off its edge. */
+  white-space: normal;
+}
+
+.field__hint strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.field.is-invalid .control input,
+.field.is-invalid .control select {
+  border-color: var(--negative);
+  box-shadow: 0 0 0 3px var(--negative-soft);
+}
+
+.field.is-invalid .field__hint {
+  color: var(--negative);
+}
+
+.grid {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+}
+
+/* Wraps, so a message can take a line of its own above the buttons. */
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 18px;
+  padding-top: 16px;
+  box-shadow: inset 0 1px 0 var(--hairline);
+}
+
+.form__error {
+  color: var(--negative);
+  margin-right: auto;
+  font-size: 13px;
+  /* A stage form sits in the trades table, whose cells are nowrap, as
+     `.field__hint` notes: "SOL and PSOL trade at overlapping prices, ..." ran
+     on one line behind the Sold and Repaid cards and pushed Save out of its
+     own card. */
+  white-space: normal;
+}
+
+/* Any message goes above the row, on a line of its own: left beside the
+   buttons in a stage card, "Could not save." kept Cancel and pushed Save
+   alone onto the next line. Empty, it is the spacer it always was. Only in
+   this row: the wallet rename form is a flex row of its own, and unscoped
+   this put its error above the name being typed. */
+.form__actions .form__error:not(:empty) {
+  flex-basis: 100%;
+  order: -1;
+}
+
+/* With the message above them, the buttons still sit on the right, and the
+   alert window's Remove still on the left. */
+.form__actions .form__error + .btn {
+  margin-left: auto;
+}
+
+/* ----------------------------------------------------------------- table */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table thead th {
+  padding: 12px 14px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+/* A chip beside a Net gain ("no rate", "old price") takes room in every row,
+   and on a screen wide enough that the table does not scroll it ran past the
+   panel's right edge, by 12px with a full date range. Closer columns make it up. */
+@media (min-width: 761px) {
+  #table-mount .table:has(.gain-slot__chips) thead th:not(:first-child, :last-child),
+  #table-mount .table:has(.gain-slot__chips) tbody .row > td:not(:first-child, :last-child) {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+.table thead th:first-child,
+.table tbody td:first-child {
+  text-align: left;
+  padding-left: 20px;
+}
+
+.table thead th:last-child,
+.table tbody td:last-child {
+  padding-right: 20px;
+}
+
+/* The card no longer clips, so the table rounds its own bottom corners. Only
+   the last row needs it: the header paints no background of its own, and
+   whichever row is last, expanded detail included, is the one that meets the
+   card edge. */
+.table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: var(--radius-card);
+}
+
+.table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: var(--radius-card);
+}
+
+.table tbody td {
+  padding: 14px;
+  text-align: right;
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The Total line closing Stats' breakdown tables: set off by a ruled line
+   above it, as a sum is on paper, and in the weight of a heading. Two pixels,
+   so it reads apart from the hairlines between the rows above it. The Total
+   is the last row, and `.table--flush tbody tr:last-child td` further down
+   ties this rule's specificity and took its shadow away, so the rule was
+   never drawn: the line above Total was only the last row's hairline. */
+.table tbody tr.table__total td,
+.table--flush tbody tr.table__total:last-child td {
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 var(--text-faint);
+}
+
+.row {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.row:hover {
+  background: var(--surface-sunken);
+}
+
+.row.is-open {
+  background: var(--surface-sunken);
+}
+
+.row.is-open td {
+  box-shadow: none;
+}
+
+.row__id {
+  color: var(--text-faint);
+  font-weight: 600;
+}
+
+.row__asset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Every supported stablecoin has artwork, and .coin--art below carries it.
+   This tinted-initials circle is the fallback if one is ever added before its
+   logo lands. */
+.coin {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #fff;
+  background: var(--accent);
+}
+
+.coin--art {
+  object-fit: cover;
+  background: none;
+}
+
+/* Where a trade was run: a small logo, on the Borrowed card with the sentence
+   in the tooltip, and on Stats beside an app's name. Positioned itself, so the
+   bubble anchors here; it is wider than the 18px mark, so the cap is the window
+   rather than the mark. */
+.platform-mark {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.platform-mark[data-tip] {
+  cursor: help;
+}
+
+/* On a white disc with a ring, as the asset marks are: Ether.fi's logo is a
+   violet outline on transparent and blurred into the dark surface. Aave's and
+   Morpho's are round and opaque, so they cover the white entirely. */
+.platform-mark img,
+.platform-art {
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+}
+
+.platform-mark img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.platform-mark__none {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--hairline-strong);
+}
+
+/* The same empty mark where a row has no coin or wallet to show, at the size
+   of the marks in the rows around it: a coin's 26px, a chain's 16px. */
+.mark-none {
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px dashed var(--hairline-strong);
+}
+
+.mark-none--26 {
+  width: 26px;
+  height: 26px;
+}
+
+.mark-none--16 {
+  width: 16px;
+  height: 16px;
+}
+
+.platform-mark[data-tip]::after {
+  left: 0;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  white-space: nowrap;
+}
+
+/* The Borrowed card's Platform row: logo, then the name. The row is right
+   aligned, so the logo's bubble hangs from the name's right edge and grows
+   left: from the logo it ran off a phone, "This trade happene...", and gave
+   the page a sideways scroll while it showed. */
+.platform-name {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.platform-name .platform-mark[data-tip] {
+  position: static;
+}
+
+.platform-name .platform-mark[data-tip]::after {
+  left: auto;
+  right: 0;
+}
+
+.platform-art {
+  border-radius: 50%;
+}
+
+.asset-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.asset-mark {
+  flex: none;
+}
+
+/* The trades table's Amount column: the logos in one line down the rows, the
+   figures in another. Inline and pushed right, each logo sat as far left as
+   its own figure was wide - the one beside 0.4459 18px right of the one
+   beside 25.0171. The cell fills its column, logo at the left edge, figure at
+   the right, where four places (`tableQty`) in tabular digits put every
+   decimal point in line; and the column takes only its widest content (1% in
+   a table that is 100% wide), so the slack goes to the other columns rather
+   than between a logo and its figure. Not in the card layout: a card has one
+   Amount, beside its label, and `.table td` is 100% wide there. */
+@media (min-width: 761px) {
+  .table .col-qty {
+    width: 1%;
+  }
+
+  .col-qty .asset-cell {
+    display: flex;
+    justify-content: space-between;
+  }
+}
+
+/* Art that is an opaque square (SOL's) fills its disc rather than sitting in
+   it: padded and contained, at 11px it was a black square in a white ring. */
+.coin.asset-art.asset-mark--fill,
+.asset-mark.asset-mark--fill {
+  padding: 0;
+  object-fit: cover;
+}
+
+.row__stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.row__stack small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* The amount a trade was actually taken out in, on its own line above the
+   dates. Slightly heavier than the date line so the two are not read as one
+   line that happened to wrap. */
+.row__native {
+  font-weight: 500;
+}
+
+/* Separates the two dates without competing with them. */
+.row__arrow {
+  padding: 0 5px;
+  color: var(--text-faint);
+}
+
+/* A date stays whole, so a narrow cell breaks the range at its arrow: on a
+   phone, inside the Trades folder, it read "12 Apr / 2026 -> 15 Apr / 2026". */
+.row__date {
+  white-space: nowrap;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+.pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pill--OPEN { background: var(--accent-soft); color: var(--accent); }
+.pill--HOLDING { background: var(--warn-soft); color: var(--warn); }
+.pill--SOLD { background: var(--accent-soft); color: var(--accent); }
+.pill--CLOSED { background: var(--positive-soft); color: var(--positive); }
+
+/* An alert's own three states. Armed takes the accent, like a position still
+   running; fired is green because the message went; failed is the one that
+   wants a person. The dot comes from .pill::before with everything else. */
+.pill--ARMED { background: var(--accent-soft); color: var(--accent); }
+.pill--FIRED { background: var(--positive-soft); color: var(--positive); }
+.pill--FAILED { background: var(--negative-soft); color: var(--negative); }
+
+/* ------------------------------------------------------- sorting + paging */
+
+/* The header text is a real button so it is reachable by keyboard and
+   announced as a control; the th carries aria-sort for the ordering itself. */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.th-sort:hover {
+  color: var(--text);
+}
+
+.th-sort:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-radius: 4px;
+}
+
+.th-sort.is-active {
+  color: var(--text);
+}
+
+/* Only the sorted column shows a caret, pointing the way the rows run. */
+.th-sort__caret {
+  width: 0;
+  height: 0;
+  opacity: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+}
+
+.th-sort.is-active .th-sort__caret {
+  opacity: 1;
+}
+
+th[aria-sort="ascending"] .th-sort__caret {
+  transform: rotate(180deg);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px 4px;
+}
+
+.pager__count {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager__nums {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pager__btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.pager__btn:hover:not([disabled]):not(.is-active) {
+  color: var(--text);
+}
+
+.pager__btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The same treatment the nav uses for the view you are on, at AA. */
+.pager__btn.is-active {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.pager__btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pager__gap {
+  color: var(--text-faint);
+  padding: 0 2px;
+}
+
+/* Stands in for the header buttons in card mode, where the header row is
+   hidden. Nothing to see at desktop widths. */
+.sortbar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 4px;
+}
+
+.sortbar__label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* Wide enough for the longest choice, "Annualized", beside the arrow. At
+   320px the label and the direction button left the select 86px, and it read
+   "Trade" for Trade date; now the button wraps to a line of its own there. */
+.sortbar .control {
+  flex: 1;
+  min-width: 136px;
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* The room a "not sold" takes, held empty in a Stats Borrowed cell that has
+   none (`NOT_SOLD_ROOM`), so the column's figures end on one line. A card has
+   one Borrowed per row, beside its label, so it holds no room there. */
+.chip--room {
+  visibility: hidden;
+}
+
+@media (max-width: 760px) {
+  .chip--room {
+    display: none;
+  }
+}
+
+/* The dollars over their percentage, both ending on one line. A grid, so a chip
+   beside it sits by the dollars: an inline block's baseline is its last line. */
+.gain-fig {
+  display: inline-grid;
+  justify-items: end;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.gain-fig small {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* A Net gain cell's chips, over the table's room (`gainRoom`): every chip set
+   the table carries, stacked invisibly in the one grid cell, so the slot is as
+   wide as the widest on every row and the figures before it end on one line.
+   The cell's own chips start at its left, where the figures end. In a card the
+   room goes: each card has its one Net gain, beside its label. */
+.gain-slot {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.gain-slot > * {
+  grid-area: 1 / 1;
+}
+
+.gain-slot__room {
+  visibility: hidden;
+}
+
+@media (max-width: 760px) {
+  .gain-slot__room {
+    display: none;
+  }
+
+  /* Nor the slot without a chip of its own: empty, it and the space before it
+     held the figure 4px short of the values above and below. */
+  .gain-slot:not(:has(.gain-slot__chips)) {
+    display: none;
+  }
+}
+
+/* A figure and the line under it, kept together as one box (By currency's
+   Borrowed), so a chip's room can stand beside both. */
+.cell-stack {
+  display: inline-block;
+}
+
+/* A figure that is missing its exchange rate, rather than one that is zero. */
+.chip--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* The dollar equivalent under an amount in another currency, and the rate it
+   was converted at. Only ever rendered for a coin that is not a dollar. */
+.fx-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* The same quiet second line as .fx-note, for a cell whose subtitle is a time
+   and a price rather than an exchange rate. */
+.cell-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* The converted figure, then the rate that produced it, one per line. */
+.fx-note__usd {
+  display: block;
+}
+
+.fx-note__rate {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 11.5px;
+}
+
+/* A card carrying the missing-rate banner. It has to be `box-shadow`: .card
+   draws its edge with the ring rather than a border, so setting a border
+   colour here coloured nothing and the warning card looked like all the
+   others. The ring is restated with the warn colour in place of the hairline. */
+.card--warn {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03), 0 0 0 1px var(--warn);
+}
+
+/* What the statuses mean, under the Alerts table. Only on a phone: anywhere
+   wider, the Status header carries it as a tip. */
+.alerts-legend {
+  display: none;
+  margin: 14px 16px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .alerts-legend {
+    display: block;
+  }
+}
+
+#alerts-title:focus {
+  outline: none;
+}
+
+#alerts-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Under By month closed: the closed trades its months cannot hold yet. Its
+   "no rate" chip sits near the start of the line, so the bubble hangs from
+   the note and grows right: from the chip it grew left and lost its start
+   off a phone's edge ("...te yet. Use Fetch rates"). */
+.month-gap {
+  position: relative;
+  margin: 12px 0 0;
+  font-size: 12.5px;
+}
+
+.month-gap .chip--warn[data-tip] {
+  position: static;
+}
+
+.month-gap .chip--warn[data-tip]::after {
+  left: 0;
+  right: auto;
+  max-width: 100%;
+}
+
+.fx-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Each sentence of the note is its own paragraph, so the measure is free to be
+   a number chosen for reading - 68ch, inside the 45-75ch band prose is set in -
+   instead of one widened until a hand-written break happened to land in the
+   right place. */
+.summary__foot {
+  margin: 14px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  max-width: 68ch;
+}
+
+/* The year buttons' base: a segmented control, the shape the nav takes on a
+   phone, so the one control that picks a period looks like the one that picks
+   a view. Trades and Stats both draw the `years--folders` variant over it,
+   which scrolls on one line instead of wrapping. */
+.years {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+  box-shadow: var(--ring);
+}
+
+/* The tabs and the Export CSV button on one line, the button at the right
+   edge. On a phone the button wraps under the tabs rather than squeezing them. */
+.years-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Stats' title and its year tabs, side by side at the left of the bar, with
+   History's gap between its title and chips. The tabs may shrink and scroll
+   sideways (min-width: 0) rather than push the title off a narrow screen. */
+.years-bar__lead {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.years-bar__lead .toolbar__title {
+  flex: none;
+  margin-right: 0;
+}
+
+/* Statement and Export CSV, side by side at the right of the bar. */
+.years-bar__actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Each button's tooltip hangs from its right edge and grows to the left: the
+   buttons sit at the right of the page, and a bubble anchored on the left ran
+   past the edge. Capped at a sentence's width rather than the button's, which
+   would have folded it into a column of single words. */
+.years-bar__actions [data-tip] {
+  position: relative;
+}
+
+.years-bar__actions [data-tip]::after {
+  right: 0;
+  max-width: 260px;
+}
+
+/* A touch screen keeps :hover on whatever was last tapped, so the bubble
+   stayed up over the page after the download had started. These two are
+   actions, not markers to tap for an explanation, so there they show it only
+   to the keyboard. */
+@media (hover: none) {
+  .years-bar__actions [data-tip]:hover:not(:focus-visible)::after {
+    display: none;
+  }
+}
+
+/* On a phone the buttons wrap under the tabs to the left edge, where a bubble
+   growing leftwards would start off the screen, and one growing rightwards
+   from Export CSV would end off it. There both hang from the left of the pair,
+   which leaves room for the widest of them on a 320px screen. */
+@media (max-width: 560px) {
+  .years-bar__actions {
+    position: relative;
+  }
+
+  .years-bar__actions [data-tip] {
+    position: static;
+  }
+
+  .years-bar__actions [data-tip]::after {
+    right: auto;
+    left: 0;
+    max-width: min(260px, calc(100vw - 32px));
+  }
+}
+
+/* The fx banner is a card, and `.card + .card` is what spaces the others. */
+.card + .years-bar {
+  margin-top: 16px;
+}
+
+.years__tab {
+  min-width: 56px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.years__tab:hover:not(.is-active) {
+  color: var(--text);
+}
+
+.years__tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.years__tab.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--ring);
+}
+
+/* After the active rule, which otherwise replaced the focus ring with its own
+   shadow - on the very tab the year switch and Fetch rates put focus on. */
+.years__tab:focus-visible,
+.years__tab.is-active:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* The hero's four tiles, inside a year's overview card. The hero pushes them to
+   the right edge with `margin-left: auto`; inside a card they start where the
+   card's own content does. */
+.stats--year {
+  margin-left: 0;
+}
+
+.years__note {
+  margin: 10px 2px 0;
+  font-size: 12.5px;
+}
+
+/* Stats' year control, with Statement and Export CSV at the right of it,
+   centred on it; the control gives way and scrolls before the buttons do. */
+.years-bar.years-bar--folders {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+/* The panel sits as far under the control on Stats as on Trades. */
+.years-bar--folders + .folder {
+  margin-top: 12px;
+}
+
+.years-bar--folders .years--folders {
+  flex: 0 1 auto;
+  min-width: 0;
+  box-shadow: none;
+}
+
+.years-bar--folders .years-bar__actions {
+  flex: none;
+}
+
+/* Inside a folder, its first line starts at the folder's padding. */
+.folder > :first-child {
+  margin-top: 0;
+}
+
+/* A phone: the buttons take a line of their own above the year control, so
+   the control keeps its place, left, just above the panel. */
+@media (max-width: 760px) {
+  .years-bar.years-bar--folders {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+
+  .years-bar--folders .years-bar__actions {
+    order: -1;
+    width: 100%;
+    justify-content: flex-end;
+    margin-bottom: 0;
+  }
+}
+
+/* Whatever follows the tabs - the note or the first card - sits the same
+   distance below them as one card sits below another. */
+.years-bar + .card,
+.years__note + .card {
+  margin-top: 16px;
+}
+
+
+.caret {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 1.7px solid var(--text-faint);
+  border-bottom: 1.7px solid var(--text-faint);
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease;
+}
+
+.row.is-open .caret,
+.row-static.is-open .caret {
+  transform: rotate(45deg);
+}
+
+.empty {
+  padding: 56px 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.empty h3 {
+  font-size: 16px;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+/* --------------------------------------------------------------- summary */
+
+.kv-grid {
+  display: grid;
+  /* No row gap, so the hairlines under each pair line up into clean rules.
+     A generous column gap keeps one pair's value from reading as though it
+     belonged to the next pair's label. */
+  gap: 0 40px;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+}
+
+/* The seven figures on the Performance card, as tiles.
+   They read better as a grid than as two columns of a list, and a tile leaves
+   room for the line under a figure that qualifies it - which trade a gain
+   belongs to, and at what rate - without it looking like a second value.
+   Four across on a wide screen, then two, then one: never three. Eight tiles
+   split four and four (`.perf--row-start`), and auto-fit's three columns,
+   under 996px of grid, left two holes beside Average hold and one beside
+   Lowest return. Measured on `.perf-box`, the grid's own width. */
+.perf-box {
+  container-type: inline-size;
+}
+
+.perf-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+/* Each column at least 240px at a 12px gap: two need 492px, four 996px. Inside
+   the Stats folder and its card the grid has about 1174px at full width (the
+   1320px shell), four columns of about 284px. */
+@container (min-width: 492px) {
+  .perf-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@container (min-width: 996px) {
+  .perf-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/*
+ * The first of the four extremes starts a fresh row, which is what splits the
+ * card four and four: the general figures keep the first row, and the second
+ * reads gain, loss, gain, loss - so the dollar pair and the rate pair sit one
+ * above the other and the same trade can be found in both.
+ *
+ * Left unconditional. Once the grid is down to two columns the break puts a gap
+ * after Total fees paid instead, which separates the four figures about the
+ * whole ledger from the four about single trades, and reads as a divider rather than
+ * a hole.
+ */
+.perf--row-start {
+  grid-column-start: 1;
+}
+
+.perf {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+}
+
+.perf__label {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.perf__value {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf__sub {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* The tooltip anchors to the tile, which is wide enough to hold the bubble and
+   is what keeps it from running off an edge. */
+.perf {
+  position: relative;
+}
+
+.perf .kv__hint[data-tip]::after {
+  left: 0;
+}
+
+/* The best and worst trade read as a pair, so the second one is pinned to the
+   last column and drops under the first rather than starting a fresh column on
+   the left. Negative line numbers count back from the end, so this still means
+   "the only column" once the grid has collapsed to one. */
+.kv--tail {
+  grid-column: -2 / -1;
+}
+
+.kv {
+  /* Also the anchor for this row's tooltip, which is what stops the bubble
+     being wider than the row it explains. */
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.kv dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.kv dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.kv dd .muted {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+}
+
+/* A summary table sits flush inside its card, which already has the padding. */
+.table--flush {
+  margin: -4px 0;
+}
+
+/* Stats' By Platform: nine columns since it took over the per-platform
+   Performance cards' interest, fees and hold. With its chips beside their
+   figures it ran to 1,126px, past its card at any width, so here a chip sits
+   under its figure (no room needs holding: a chip no longer moves the figure
+   it follows), a header may wrap onto two lines, and the cells are a little
+   tighter. Where even that does not fit, it is cards, as on a phone (below). */
+.table--platform thead th {
+  white-space: normal;
+}
+
+.table--platform thead th,
+.table--platform tbody td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+@media (min-width: 1081px) {
+  /* Top-aligned, so a figure with a chip under it reads on the line of the
+     figures beside it rather than above them. */
+  .table--platform tbody td {
+    vertical-align: top;
+  }
+
+  .table--platform td.num .chip {
+    display: block;
+    width: max-content;
+    margin: 4px 0 0 auto;
+  }
+
+  /* As specific as the rule above, or the held room stood under every figure
+     with no chip and made each row a chip taller. */
+  .table--platform td.num .chip--room {
+    display: none;
+  }
+}
+
+.table--flush thead th:first-child,
+.table--flush tbody td:first-child {
+  padding-left: 0;
+}
+
+.table--flush thead th:last-child,
+.table--flush tbody td:last-child {
+  padding-right: 0;
+}
+
+.table--flush tbody tr:last-child td {
+  box-shadow: none;
+}
+
+.bar-col {
+  width: 30%;
+  min-width: 90px;
+}
+
+.bar {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.bar__fill--pos {
+  background: var(--positive);
+}
+
+.bar__fill--neg {
+  background: var(--negative);
+}
+
+/* A month whose net gain rounds to nothing. It reaches here as a two percent
+   sliver, because the bar has a minimum width, and drawing that sliver red
+   contradicted the flat `$0.00` in the cell beside it. */
+.bar__fill--flat {
+  background: var(--text-faint);
+}
+
+/* -------------------------------------------------------------- expanded */
+
+.detail td {
+  padding: 0 20px 20px;
+  background: var(--surface-sunken);
+  box-shadow: inset 0 -1px 0 var(--hairline);
+  /* The stage cards sit inside this cell, which inherits the table's nowrap so
+     a column of figures never breaks mid number. Inside a card that is wrong:
+     the exchange rate line has nowhere to go and is clipped at the card edge. */
+  white-space: normal;
+}
+
+/* The four stage cards in one row at full width. Four need 4 x floor + 3 x 12px.
+   Inside the Trades folder (28px padding and a 1px border a side) the cell's
+   20px padding left 1180 - 48 - 58 - 40 = 1034px, so a 250px floor (1036px)
+   missed by 2px and Repaid wrapped under Borrowed; 240px fits, and still steps
+   to three, two and one on narrower screens. The 1320px shell leaves 1174px,
+   about 284px a card. */
+.stages {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  padding-top: 4px;
+}
+
+.stage {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--ring);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* As tall as its Edit or + Add button on every card: a card with no button
+   (Repaid before its turn) had a 20px heading beside 32px ones, and its title
+   and "Not yet." sat 6 and 12px higher than the cards next to it. */
+.stage__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  /* A longer ticker (cbBTC, WBTC) still outgrows the line at 249px: then +
+     Add takes a line of its own rather than running out of the card. */
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* Edit and + Add, a little narrower than a small button elsewhere: a short's
+   Rebought card carries its name, the asset badge and + Add on one line, and
+   at four cards across (249px) + Add ran 10px into the card's padding. */
+.stage__head > .btn--sm:not(.alert-bell) {
+  padding-left: 7px;
+  padding-right: 7px;
+}
+
+.stage__name {
+  font-weight: 600;
+  font-size: 13.5px;
+  margin-right: auto;
+}
+
+.stage__marker {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.6px solid var(--hairline-strong);
+  color: transparent;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.stage.is-done .stage__marker {
+  border-color: var(--positive);
+  background: var(--positive);
+  color: #fff;
+}
+
+[data-theme="dark"] .stage.is-done .stage__marker {
+  color: #15161d;
+}
+
+.stage__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.stage__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stage__row dt {
+  color: var(--text-muted);
+  /* The cards sit in a trades table cell, which is nowrap: "Cost of WBTC sold"
+     could not break, and its "18,981.02 USDT" ran past the card's padding to
+     its border, 15px right of every figure above it. The label gives way; the
+     figure stays on one line. */
+  white-space: normal;
+}
+
+.stage__row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  /* Every figure ends at the card's edge, a line under it too: "$8.00" over
+     "2 stages not recorded", and a euro amount over its dollar line, sat
+     left in their cell, short of the figures above and below them. */
+  text-align: right;
+}
+
+/* The two parts a loan cost splits into. They qualify the row above rather
+   than standing alongside it, so they sit tighter and quieter. */
+.stage__row--sub {
+  margin-top: -2px;
+  font-size: 12px;
+}
+
+/* The first row after a card's date and amount, which otherwise sat tight
+   under the amount's dollar note and read as part of it. */
+.stage__row--gap {
+  margin-top: 8px;
+}
+
+/* The Repaid card's result: a rule above Net gain sets the outcome apart from
+   the loan and its fees, the way a total is ruled off under a sum. */
+.stage__row--rule {
+  border-top: 1px solid var(--hairline-strong);
+  padding-top: 10px;
+}
+
+/* The rows under that rule, the result itself, set bold like a total. */
+.stage__row--strong dt,
+.stage__row--strong dd {
+  font-weight: 700;
+}
+
+/* Gross gain and Net gain: the dollar figure and the coin figure under it both
+   end at the card's edge, like every one-line value above them. */
+.stage__row--result dd {
+  text-align: right;
+}
+
+.stage__row--sub dt {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.stage__row--sub dd {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* A signed figure keeps its colour even in a quiet row. Every other gain and
+   loss in the app is coloured, so an uncoloured one reads as neutral when it
+   is the part explaining why the loan cost came out negative. */
+.stage__row--sub dd.pos {
+  color: var(--positive);
+}
+
+.stage__row--sub dd.neg {
+  color: var(--negative);
+}
+
+.stage__empty {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.stage form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.detail__note {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  margin-right: auto;
+}
+
+/* --------------------------------------------------------------- footer */
+
+.footer {
+  box-shadow: inset 0 1px 0 var(--hairline);
+  padding: 20px 0;
+  background: var(--surface);
+}
+
+.footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.footer__line a {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+#version {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------- utility */
+
+[hidden] {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------- tooltips */
+
+/* One tooltip for the whole app, drawn entirely by CSS. A native title waits
+   about a second before it shows, lands wherever the pointer happens to be
+   rather than beside the thing it explains, and on a touch screen never shows
+   at all. This appears at once, in place, with no script running on hover.
+
+   The bubble anchors to a box wide enough to hold it, the summary row or the
+   column header or the chip, rather than to the 14px marker itself. That is
+   what makes it incapable of running off an edge, and it is also why there is
+   no caret: a caret would have nothing to point at. */
+[data-tip]::after {
+  content: attr(data-tip);
+  /* Alt text of nothing: the bubble's words counted toward the control's
+     name while it showed, so on keyboard focus a screen reader read
+     "Switch theme Switch theme". A browser without the syntax keeps the line
+     above. */
+  content: attr(data-tip) / "";
+  /* Never in the way: a bubble over the input below its "?" took the click
+     meant for the input, and focus stayed on the "?". */
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 40;
+  width: max-content;
+  max-width: min(320px, 100%);
+  padding: 8px 10px;
+  border-radius: var(--radius-btn);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--ring-raised);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  /* The headers uppercase and letter space their text, and the trades table
+     sets nowrap on its cells. None of that belongs in a sentence. */
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  /* display, not visibility. A bubble hidden with visibility is still laid
+     out, and a wide one sitting off to the right of its anchor widened the
+     document enough to give the phone layout a horizontal scrollbar while
+     nothing was even being hovered.
+
+     The 40ms in front stops the bubble flashing when the pointer merely
+     crosses the marker on its way somewhere else, and allow-discrete is what
+     lets display take part in that. A browser without it simply shows and
+     hides the bubble at once, which is the behaviour being asked for anyway. */
+  display: none;
+  opacity: 0;
+  transition: opacity 0.1s ease 0.04s, display 0.1s ease 0.04s;
+  transition-behavior: allow-discrete;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  display: block;
+  opacity: 1;
+}
+
+@starting-style {
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tip]::after {
+    transition: none;
+  }
+}
+
+/* A summary row. The marker is not positioned itself, so the bubble resolves
+   against .kv and is capped at the width of the row. */
+.kv__hint[data-tip]::after {
+  left: 0;
+}
+
+/* A column header. The bubble follows the header's own alignment, which is
+   what keeps it inside the table whichever column it belongs to. */
+.table thead th[data-tip] {
+  position: relative;
+  cursor: help;
+}
+
+.table thead th[data-tip]::after {
+  right: 0;
+  max-width: min(280px, calc(100vw - 48px));
+}
+
+.table thead th[data-tip]:first-child::after {
+  left: 0;
+  right: auto;
+}
+
+/* The dotted rule says a header can be asked what it means, without putting a
+   question mark on all ten of them. */
+.th-tip {
+  text-decoration: underline dotted var(--text-faint);
+  text-underline-offset: 3px;
+}
+
+/* The no rate chip explains itself wherever it lands: a hero tile, a trades
+   cell, a detail row or the currency table. */
+.chip--warn[data-tip] {
+  position: relative;
+  cursor: help;
+}
+
+/* Nearly everywhere the chip lands it is at the right hand end of its line, in
+   a right aligned cell, a hero tile or a detail row, so the bubble grows
+   leftwards by default and cannot run off the screen. */
+.chip--warn[data-tip]::after {
+  right: 0;
+  max-width: min(260px, calc(100vw - 48px));
+}
+
+/* Where the chip sits on the left instead - beside a figure in a hero, year
+   or Performance tile, and in a trade's date cell - a bubble growing left
+   from it ran off the screen: "...ates on Stats." at 375px, and its start at
+   -95px on a desktop. There it hangs from the tile, or the cell's content,
+   and grows right, no wider than the tile it explains. */
+.stat {
+  position: relative;
+}
+
+.stat .chip--warn[data-tip],
+.perf .chip--warn[data-tip],
+.row td:first-child .chip--warn[data-tip],
+.row-static td:first-child .chip--warn[data-tip] {
+  position: static;
+}
+
+.row td:first-child .row__asset,
+.row-static td:first-child .row__asset {
+  position: relative;
+}
+
+.stat .chip--warn[data-tip]::after,
+.perf .chip--warn[data-tip]::after {
+  left: 0;
+  right: auto;
+  max-width: 100%;
+}
+
+.row td:first-child .chip--warn[data-tip]::after,
+.row-static td:first-child .chip--warn[data-tip]::after {
+  left: 0;
+  right: auto;
+}
+
+/* On a phone the trade's date cell is right aligned with the rest of its
+   card, so a bubble growing right from its content ran past the screen and
+   gave the page a sideways scroll (427px of a 375px phone). There it grows
+   left, from the content's right edge. */
+@media (max-width: 760px) {
+  .row td:first-child .chip--warn[data-tip]::after,
+  .row-static td:first-child .chip--warn[data-tip]::after {
+    left: auto;
+    right: 0;
+  }
+}
+
+/* The exception is the currency name in the summary table, which is left
+   aligned. Only there, and only on a wide screen: the phone layout right
+   aligns that cell along with the rest, and the expanded detail panel is one
+   full width cell whose chips would send a left anchored bubble off the page. */
+@media (min-width: 761px) {
+  .table--flush tbody td:first-child .chip--warn[data-tip]::after {
+    left: 0;
+    right: auto;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translate(-50%, 16px);
+  padding: 11px 18px;
+  border-radius: var(--radius-btn);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  box-shadow: var(--ring-raised);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 60;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* -------------------------------------------------------- price alerts */
+
+/* The bell sits beside Edit in the Bought ETH card. Square, because it holds
+   an icon rather than a word, and .stage__head is already a flex row with the
+   name pushing everything else to the right. */
+.alert-bell {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+}
+
+.alert-bell.is-armed {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* The delete column carries a button and no figure, so it takes only the width
+   it needs and leaves the rest to the columns that are read. */
+.alerts-table th:last-child,
+.alerts-table__act,
+.wallets-table th:last-child,
+.wallets-table__act {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* Flush for its phone layout, but its card has no padding of its own, so the
+   outer columns get the table's usual 20px back - the logo and TRADE sat on
+   the card's edge. */
+.alerts-table thead th:first-child,
+.alerts-table tbody td:first-child,
+.wallets-table thead th:first-child,
+.wallets-table tbody td:first-child {
+  padding-left: 20px;
+}
+
+.alerts-table thead th:last-child,
+.alerts-table tbody td:last-child,
+.wallets-table thead th:last-child,
+.wallets-table tbody td:last-child {
+  padding-right: 20px;
+}
+
+/* -------------------------------------------------------------- wallets */
+
+.wallets__note {
+  margin-bottom: 16px;
+}
+
+/* The address takes the room; the name, the network and Add address, little.
+   The button sits on the fields' line, under an empty label as tall as
+   theirs, and is as tall as a field. */
+.wallet-form__grid {
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto auto;
+  align-items: start;
+}
+
+.wallet-form__submit .btn {
+  padding: 11px 16px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.wallet-form__error:not(:empty) {
+  display: block;
+  margin-top: 10px;
+}
+
+.field[data-field="wallet_address"] input,
+.wallet-address__hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+/* The address may wrap: the table's nowrap held the 42 characters on one
+   line and, between 761 and about 885px, pushed the page sideways. The table
+   sits in a scroll wrapper too, for whatever still does not fit. */
+.wallets-table tbody td:nth-child(2) {
+  white-space: normal;
+}
+
+.wallet-network--field {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+
+.wallet-network {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.wallet-name {
+  font-weight: 600;
+}
+
+/* Name, address and network are words, not figures: they read from the left,
+   where a table's columns default to the right. */
+.wallets-table thead th:nth-child(-n + 3),
+.wallets-table tbody td:nth-child(-n + 3) {
+  text-align: left;
+}
+
+.wallet-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Forty hex digits do not fit a phone's row, and a break anywhere in them is
+   no worse than one at a space they do not have. */
+.wallet-address__hex {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* The address and its two icons on one line, the address in a column as
+   wide as the longest one (44 characters, a Solana address; 0x ones are 42),
+   so the icons stand at the same place on every row: sized to its text, a
+   Solana address pushed them right of the rows above. Short of room the
+   address wraps, not the icons. */
+.wallets-table .wallet-address {
+  flex-wrap: nowrap;
+}
+
+.wallets-table .wallet-address__hex {
+  flex: 0 1 44ch;
+  min-width: 0;
+}
+
+.wallets-table .wallet-address__actions {
+  flex: none;
+  gap: 2px;
+}
+
+/* An icon action: the same size, colour and spacing on every row. */
+.icon-act {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.icon-act:hover {
+  color: var(--text);
+  background: var(--hairline);
+}
+
+.icon-act:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.icon-act.is-copied {
+  color: var(--positive);
+}
+
+/* Under the icon, on one line, growing left from its right edge: the
+   bubble's usual cap is its anchor's width, 28px here, and grown rightwards
+   it ran off a phone's card, where the icons sit at the right. */
+.icon-act[data-tip]::after {
+  left: auto;
+  right: 0;
+  max-width: none;
+  white-space: nowrap;
+}
+
+.wallet-address__actions,
+.wallet-rename__buttons {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.wallets-table__act .btn + .btn {
+  margin-left: 6px;
+}
+
+.wallet-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+}
+
+.wallet-rename .field {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.wallet-rename .field__hint:empty {
+  display: none;
+}
+
+.wallet-rename .form__error:empty {
+  display: none;
+}
+
+/* An alert closed because its trade sold. Not the green of a CLOSED trade:
+   nothing was reached, the goal simply ended. */
+.alerts-table .pill--CLOSED {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+/* A cell whose second line sits under its first rather than beside it: the
+   status and its "not sent" note, the fired date and the time and price it
+   fired at. Side by side, Status alone was wide enough to push the table past
+   the right edge of a 768px screen, where the card layout has not taken over
+   yet and the Delete button is the thing that goes over the edge. It is also
+   what keeps the two lines together as one flex item in card mode, instead of
+   the label and both lines being spread across the row. */
+.cell-stack {
+  display: inline-block;
+  vertical-align: top;
+  text-align: right;
+}
+
+/* The question itself, which is the sentence rather than a footnote under one. */
+.modal__note--lead {
+  margin-top: 0;
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+/* A dialog does not inherit the page's colour. The user agent gives it
+   `CanvasText`, which is near black, and on the dark theme's surface that is
+   black on charcoal. Stating both explicitly is what makes the window
+   themeable at all. */
+.modal {
+  border: 0;
+  padding: 0;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-card);
+  box-shadow: var(--ring-raised);
+}
+
+/* Literal rather than a variable: inheritance into ::backdrop is uneven
+   across engines, and a soft black works against either theme. No z-index
+   anywhere here, because the top layer already sits above the header and the
+   toast. */
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.modal__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.modal__title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.modal__body {
+  padding: 20px;
+}
+
+/* Get onchain data's report: the counts, then what was not found or wants
+   checking. The report scrolls as one between the title and Close: each list
+   once scrolled in a box of its own, 220px high, and a long report read as if
+   cut off, its lists' scrollbars easy to miss. Wider than a question, as its
+   lines are sentences. `[open]` keeps the flex off a closed dialog, which
+   would otherwise show. */
+.modal[open]:has(> .scan-report) {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 32px));
+}
+
+.modal[open]:has(> .scan-report) > .modal__head {
+  flex: none;
+}
+
+.scan-report {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+
+.scan-report__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.scan-report > .form__actions {
+  flex: none;
+}
+
+.scan-report__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.scan-report__totals strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.scan-report__head {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.scan-report__list {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.scan-report__list li + li {
+  margin-top: 4px;
+}
+
+.modal__rows {
+  margin-bottom: 18px;
+}
+
+.modal__note {
+  margin: 16px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.modal__note strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* How the goal is typed: the market's price, or the trade's gain as a
+   percentage or in dollars. Chips like History's, without the status dot. */
+.alert-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 12px;
+}
+
+.fchip--goal {
+  --fc: var(--accent);
+  --fc-soft: var(--accent-soft);
+}
+
+.fchip--goal:not([aria-pressed="true"]) {
+  color: var(--text-muted);
+}
+
+.fchip--goal::before {
+  display: none;
+}
+
+/* The price the goal is watched at, worked out from what was typed. */
+.modal__trigger {
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.modal__trigger strong {
+  font-weight: 600;
+}
+
+.modal__trigger--warn {
+  color: var(--warn);
+}
+
+.modal__trigger-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* The message's closing lines, its worth and gain, in the text's own colour
+   below the details (which stay muted), the gain figures green or red by
+   sign. A block, so it stands apart where the message's blank line was. */
+.modal__preview-sum {
+  display: block;
+  margin-top: 1.55em;
+  color: var(--text);
+}
+
+.modal__preview-sum strong {
+  font-weight: 600;
+}
+
+/* The message as it will arrive, so nothing reaches the group unread. */
+.modal__preview {
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.modal .form__actions {
+  margin-top: 18px;
+}
+
+/* Removing an alert is the leftmost thing in the row, away from Save. */
+.modal__remove {
+  margin-right: auto;
+}
+
+/* On a phone a centred box with margins either side reads as an accident.
+   Anchored to the bottom edge it reads as a sheet, and it is where a thumb
+   already is. 760px is the breakpoint the rest of the page turns at. */
+@media (max-width: 760px) {
+  .modal {
+    width: 100vw;
+    max-width: none;
+    margin: auto auto 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+}
+
+/* ------------------------------------------------------------ responsive */
+
+/* The nine columns need about 1150px before they start compressing (eight
+   needed about 980), and the card layout that replaces the table does not
+   arrive until 760. Between those
+   two the table was simply wider than the page: 982px of table in a 705px card
+   at 768px, which is an iPad held upright, and the 252px it could not fit
+   pushed the header, the hero and the footer sideways with it. Padding does not
+   close a gap that size - trimming it and letting the cells wrap still leaves
+   the table 800px wide - so the table scrolls within its own card instead, and
+   the page stops moving.
+
+   Bounded above as well as below: up to where the page stops growing, the
+   shell's 1320px plus its gutters, past which every one of these tables fits
+   (the Trades panel, the narrowest, holds about 1210px). An `overflow` that is
+   never used is not free: it clips, so a tooltip hanging below a cell would be
+   cut off by a container that had no other reason to exist. It once stopped
+   at 1080px, with a second rule for the Trades panel to 1240px; the ninth
+   column outgrew both. */
+@media (min-width: 761px) and (max-width: 1380px) {
+  .table-scroll {
+    overflow-x: auto;
+    /* The table rounds its own bottom corners, and a scroll container with a
+       square edge would show through them. */
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+  }
+}
+
+/* The Trade date's lines never narrower than themselves. Short of room, the
+   table took the range as breakable at its <wbr> and squeezed the column to
+   one date: Chrome then broke it onto two lines, and the owner's browser kept
+   it whole and ran it under Amount. Whole, and the table scrolls instead. Not
+   in the card layout, which breaks the range at its arrow on purpose. */
+@media (min-width: 761px) {
+  .row__stack {
+    min-width: max-content;
+  }
+}
+
+@media (max-width: 960px) {
+  /* The header is still one row here and cannot hold all three windows beside
+     the brand and the nav: with a six-figure BTC the brand (147px), the nav
+     (260), the whole ticker (373), the theme button (34) and three 28px gaps
+     come to 898px, which needs a 946px screen. Cut at 900, the brand - the one
+     item left that could give - wrapped to two lines from 901 to about 950.
+     24h is the one read first, so it is the one kept; below 760 the row wraps
+     and they all come back. */
+  .ticker__chip[data-window="1h"],
+  .ticker__chip[data-window="7d"] {
+    display: none;
+  }
+
+  /* Two columns, so the hidden ones leave no gaps behind. */
+  .ticker {
+    grid-template-columns: repeat(2, auto);
+  }
+
+  .ticker__chip[data-window="24h"] {
+    grid-column: 2;
+  }
+
+  .ticker__price {
+    font-size: 12.5px;
+  }
+
+  /* At 761px even the 24h ticker left the row 16px short at 28px gaps, and
+     the brand wrapped there too. The phone layout below sets its own. */
+  .header__inner {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* The band between the card layout taking over and a table having room for
+     its own padding. Seven columns at 14px a side is 196px of air, which on a
+     768px screen is what put the Delete button past the right edge and gave
+     the whole page a sideways scrollbar. Only this table: the others are read
+     rather than pressed, and the trades table is wider than this band whatever
+     its padding. */
+  .alerts-table thead th,
+  .alerts-table tbody td,
+  .wallets-table thead th,
+  .wallets-table tbody td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .alerts-table thead th:first-child,
+  .alerts-table tbody td:first-child,
+  .wallets-table thead th:first-child,
+  .wallets-table tbody td:first-child {
+    padding-left: 14px;
+  }
+
+  .alerts-table thead th:last-child,
+  .alerts-table tbody td:last-child,
+  .wallets-table thead th:last-child,
+  .wallets-table tbody td:last-child {
+    padding-right: 14px;
+  }
+
+  .hero__inner {
+    align-items: flex-start;
+  }
+
+  .stats {
+    margin-left: 0;
+    gap: 24px;
+  }
+
+  .stat__value {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    padding: 0 16px;
+  }
+
+  /* The nav drops to its own row rather than being hidden. It used to be
+     display:none, which was harmless while the links did nothing but would
+     now leave the Summary view unreachable on a phone. */
+  .header__inner {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 10px 0;
+  }
+
+  .brand {
+    margin-right: auto;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+    gap: 6px;
+    padding: 2px;
+    border-radius: var(--radius-btn);
+    background: var(--surface-sunken);
+  }
+
+  .nav__link {
+    flex: 1;
+    text-align: center;
+    padding: 8px 10px;
+  }
+
+  /* A row of its own, under the nav that already took one. 7d comes back
+     here, 1h stays off: the price and all three badges came to 344px on a
+     375px phone's 343 between the gutters, and pushed the row past both of
+     them, clipping the E off ETH. */
+  .ticker {
+    order: 4;
+    width: 100%;
+    /* Price, 24h and 7d, each as wide as its widest and packed to the left,
+       under the hero title. About 270px on a 375px phone's 343. */
+    grid-template-columns: repeat(3, max-content);
+    justify-content: start;
+    column-gap: 8px;
+    row-gap: 6px;
+    /* The header goes full bleed at this width - `.header__inner`'s padding
+       shorthand drops the 16px `.shell` gives every other block - and a logo or
+       a filled segmented control carries that. A bare price label against the
+       screen edge does not, so this row takes the gutter back and lines up with
+       the hero title underneath it. The rest of the header is left as it is. */
+    padding: 0 16px;
+  }
+
+  .ticker__price {
+    justify-self: start;
+  }
+
+  .ticker__chip[data-window="7d"] {
+    grid-column: 3;
+  }
+
+  /* 7d comes back, 1h stays off. With all three, each of the two rows wrapped
+     its last badge onto a line of its own - BTC's price is the wider one - and
+     the sticky header grew to 222px of a 812px phone. Two badges fit a row. */
+  .ticker__chip[data-window="7d"] {
+    display: inline-flex;
+  }
+
+  /* A segmented control reads better than an underline on a wrapped header. */
+  .nav__link.is-active {
+    background: var(--surface);
+    box-shadow: var(--ring);
+  }
+
+  .nav__link.is-active::after {
+    content: none;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  /* The header row is gone here, so its sort buttons go with it and the
+     select takes over. */
+  .sortbar {
+    display: flex;
+  }
+
+  .pager {
+    padding: 14px 16px 4px;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .row,
+  .row-static {
+    padding: 6px 0;
+    box-shadow: inset 0 -1px 0 var(--hairline);
+  }
+
+  .row td,
+  .row-static td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: right;
+    padding: 5px 16px;
+    box-shadow: none;
+    white-space: normal;
+  }
+
+  /* `.table tbody td` sets nowrap and outranks `.row td`, so the line above
+     never applied: on a 320px phone a closed trade's "5 Jan 2026 -> 11 Feb
+     2026" ran 29px past the card and the whole page scrolled sideways. Only
+     the wrapping is raised here; the rest of `.row td` keeps its weight, so
+     `.row td:first-child` below still wins on alignment. */
+  .table tbody .row td,
+  .table tbody .row-static td {
+    white-space: normal;
+  }
+
+  /* A card's lines share one edge on each side. `.table tbody td:first-child`
+     and `:last-child` kept the desktop table's 20px ends, so the Trade date
+     label stood 6px right of every label under it and the Status pill 6px
+     short of every value above it, on Trades and in Onchain Data alike. */
+  .table tbody .row td:first-child,
+  .table tbody .row-static td:first-child {
+    padding-left: 14px;
+  }
+
+  .table tbody .row td:last-child,
+  .table tbody .row-static td:last-child {
+    padding-right: 14px;
+  }
+
+  /* The table's last row rounds its outer cells' bottom corners, for the card
+     edge. In a card those cells are lines of their own, and the last card's
+     Trade date line had its rule curve up at its left end, mid-card. */
+  .table tbody tr.row:last-child td,
+  .table tbody tr.row-static:last-child td {
+    border-radius: 0;
+  }
+
+  /* The label stays on one line; it is the value beside it that gives way. */
+  .table tbody .row td::before,
+  .table tbody .row-static td::before {
+    white-space: nowrap;
+  }
+
+  /* The Trade cell is the only one with a multi line stack, and centring left
+     its label floating in the middle of it. Everything else stays centred. */
+  .row td:first-child,
+  .row-static td:first-child {
+    align-items: flex-start;
+  }
+
+  .row td::before,
+  .row-static td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: left;
+  }
+
+  .row td:empty,
+  .row-static td:empty {
+    display: none;
+  }
+
+  .detail td {
+    padding: 0 12px 16px;
+  }
+
+  .detail td::before {
+    content: none;
+  }
+
+  .table--flush tbody tr {
+    display: block;
+    padding: 8px 0;
+    box-shadow: inset 0 -1px 0 var(--hairline);
+  }
+
+  /* Stacked, the Total line's rule goes on the row, not on each of its cells. */
+  .table--flush tbody tr.table__total {
+    box-shadow: inset 0 2px 0 var(--text-faint);
+  }
+
+  .table--flush tbody tr.table__total td,
+  .table--flush tbody tr.table__total:last-child td {
+    box-shadow: none;
+  }
+
+  .table--flush tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    box-shadow: none;
+    text-align: right;
+  }
+
+  .table--flush tbody td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* The delete cell has no label, so it takes the whole row rather than
+     sitting against an empty one. */
+  .alerts-table__act {
+    justify-content: flex-end;
+    width: auto;
+  }
+
+  .alerts-table__act::before {
+    content: none;
+  }
+
+  /* As specific as the card rule above, or its empty label kept the left slot
+     and spread Rename into the middle of the row, away from Delete. */
+  .wallets-table tbody td.wallets-table__act {
+    justify-content: flex-end;
+    gap: 6px;
+    width: auto;
+  }
+
+  .wallets-table tbody td.wallets-table__act::before {
+    content: none;
+  }
+
+  /* A name or address cell holds a form or two lines, not one figure: the
+     label goes above it rather than beside it. */
+  .wallets-table tbody td:first-child,
+  .wallets-table tbody td:nth-child(2) {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: left;
+    gap: 4px;
+  }
+
+  .wallet-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Under the fields on a phone, with no line beside it to keep level. */
+  .wallet-form__submit .field__head {
+    display: none;
+  }
+
+  .wallet-form__submit {
+    align-items: flex-end;
+  }
+
+  /* As cards the gutter goes on the row, since every cell spans it. Its card
+     has no padding of its own, so the cells sat on the card's edge here too,
+     and the 20px the outer columns take on a wide screen would push only the
+     first and last cell of each card in. */
+  .alerts-table tbody tr,
+  .wallets-table tbody tr {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .alerts-table tbody td:first-child,
+  .alerts-table tbody td:last-child,
+  .wallets-table tbody td:first-child,
+  .wallets-table tbody td:last-child {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .bar-col {
+    width: auto;
+  }
+
+  .bar {
+    width: 55%;
+  }
+}
+
+/* The narrowest phones. A six-figure BTC with two-digit moves - "$123,456.78",
+   "24h -11.4%", "7d -13.6%" - came to 290px against the 288 a 320px screen
+   leaves, so its 7d badge took a line of its own and the header grew from 168
+   to 195px. Tighter badges and gaps bring it inside. The gap is the grid's:
+   each row is `display: contents` and has no box, so a gap set on the row, as
+   it was, applied to nothing and left 4px spare instead of 12. Three
+   max-content columns cannot wrap, so a row wider still would run off the edge
+   rather than take a line. */
+@media (max-width: 360px) {
+  .ticker {
+    column-gap: 4px;
+  }
+
+  .ticker__chip {
+    gap: 4px;
+    padding: 2px 6px;
+  }
+}
+
+/* Stats' By Platform between the phone and 1,081px: even narrowed it needs
+   about 880px, the shares beneath its figures included, which its card has
+   only from about 1,060px, so it is cards here
+   as on a phone (the phone's own rules, under max-width 760px, for this table
+   alone). A scroll box would have clipped the tooltips of the chips in its
+   last rows, the one place those chips explain themselves. */
+@media (min-width: 761px) and (max-width: 1080px) {
+  .table--platform thead {
+    display: none;
+  }
+
+  .table--platform,
+  .table--platform tbody,
+  .table--platform tr,
+  .table--platform td {
+    display: block;
+    width: 100%;
+  }
+
+  .table--platform tbody tr {
+    padding: 8px 0;
+    box-shadow: inset 0 -1px 0 var(--hairline);
+  }
+
+  .table--platform tbody tr.table__total {
+    box-shadow: inset 0 2px 0 var(--text-faint);
+  }
+
+  .table--platform tbody tr.table__total td,
+  .table--platform tbody tr.table__total:last-child td,
+  .table--platform tbody tr:last-child td {
+    box-shadow: none;
+  }
+
+  .table--platform tbody td,
+  .table--platform tbody td:first-child,
+  .table--platform tbody td:last-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    box-shadow: none;
+    text-align: right;
+  }
+
+  .table--platform tbody td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* A card has one figure per line, so no room is held beside it. */
+  .table--platform .chip--room {
+    display: none;
+  }
+
+  /* The platform's "no rate" sits at the card's right edge here, so its
+     bubble grows left, as on a phone, not right off the page. */
+  .table--platform tbody td:first-child .chip--warn[data-tip]::after {
+    left: auto;
+    right: 0;
+  }
+}
+
+/* ------------------------------------------------------------ sign-in page */
+
+/* public/login.html: one card in the middle, every screen drawn into it. */
+.auth {
+  width: min(420px, calc(100% - 32px));
+  margin: 10vh auto 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Centred by its own margins too: on a phone the header's `.brand` rule
+   (`margin-right: auto`) reaches this one, and pushed it to the left edge. */
+.auth__brand {
+  align-self: center;
+  margin-inline: auto;
+}
+
+.auth__brand .brand__mark {
+  width: 28px;
+  height: 28px;
+}
+
+.auth__card .card__title {
+  margin: 0;
+}
+
+.auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth__form p {
+  margin: 0;
+}
+
+.auth__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+/* Sized to its label with its icon before it, not the full width of the
+   card: a full-width slab read as the page's only way in, and the passkey
+   under it as a line of text. Centred in the card; flush left under the
+   fields it read as lopsided. */
+.auth__submit {
+  align-self: center;
+  padding: 8px 14px;
+}
+
+.auth__submit svg {
+  flex: none;
+}
+
+/* Sign in and the passkey side by side, centred; on a phone the passkey
+   wraps under.
+   The passkey is outlined (`.btn` without `--primary`), not ghost: as ghost
+   it had no edge and read as text, not as a second way to sign in. */
+.auth__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The passkey's fingerprint in the Mac's Touch ID red, a little larger than
+   the other icons, so the second way in is seen at a glance. Lighter in the
+   dark theme, where the darker red sank into the card. */
+.auth__submit[data-passkey] svg,
+[data-reauth-passkey] svg {
+  width: 18px;
+  height: 18px;
+  color: #d1304c;
+}
+
+[data-theme="dark"] .auth__submit[data-passkey] svg,
+[data-theme="dark"] [data-reauth-passkey] svg {
+  color: #f0566f;
+}
+
+/* In the dark theme `.btn`'s ring (8% white) left the passkey's edge barely
+   there against the card, so it takes the fields' edge above it instead
+   (`--field-border`, 19%), and their hover. The focus ring is restated: this
+   selector outranks `.btn:focus-visible`, which it would otherwise wipe. */
+[data-theme="dark"] .auth__submit[data-passkey] {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--field-border);
+}
+
+[data-theme="dark"] .auth__submit[data-passkey]:hover {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--field-border-hover);
+}
+
+[data-theme="dark"] .auth__submit[data-passkey]:focus-visible {
+  box-shadow: 0 0 0 1px var(--field-border-hover), 0 0 0 4px var(--accent-soft);
+}
+
+/* Under the card, edge to edge with it: the first link (Forgot password?)
+   on the left, the second (Create an account) on the right. */
+.auth__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-inline: 4px;
+  font-size: 13.5px;
+}
+
+/* Centred on the page and well below the links, apart from the card's
+   business. */
+.auth__foot {
+  margin: 42px 0 0; /* with .auth's 18px gap, about three lines */
+  text-align: center;
+  font-size: 13.5px;
+}
+
+.auth__links a,
+.auth__foot a {
+  color: var(--text-muted);
+}
+
+.auth__links a:hover,
+.auth__foot a:hover {
+  color: var(--text);
+}
+
+.auth__note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-btn);
+  background: var(--positive-soft);
+  color: var(--positive-on-soft);
+  font-size: 13.5px;
+}
+
+/* ------------------------------------------------------------ account menu */
+
+/* After the theme switch, the header's last item; its list drops below it,
+   right-aligned so it never runs off the screen's edge. */
+.account {
+  position: relative;
+  flex: none;
+}
+
+.account__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 6px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--ring-raised);
+  z-index: 60;
+}
+
+.account__who {
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.account__name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.account__email {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account__item:hover,
+.account__item:focus-visible {
+  background: var(--surface-sunken);
+  color: var(--text);
+  outline: none;
+}
+
+/* The icon is muted beside its label and takes the label's colour on hover
+   and focus, as the header's icon buttons do. */
+.account__item svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.account__item:hover svg,
+.account__item:focus-visible svg {
+  color: inherit;
+}
+
+/* The same hairline as under the name and email, keeping Log out apart. */
+.account__sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--hairline);
+}
+
+/* Log out is the one item that ends something, in red in both themes; on
+   hover or focus it stays red on its soft tint rather than taking the plain
+   text colour the rule above gives every item. */
+.account__item--danger,
+.account__item--danger svg,
+.account__item--danger:hover,
+.account__item--danger:focus-visible {
+  color: var(--negative);
+}
+
+.account__item--danger:hover,
+.account__item--danger:focus-visible {
+  background: var(--negative-soft);
+}
+
+/* Wallets and Settings are views reached from this menu: on them the button
+   takes the accent the nav's underline gives its own views, and the item
+   showing is set in bold. */
+#account-button.is-active {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.account__item[aria-current="page"] {
+  font-weight: 600;
+}
+
+.account__item[aria-current="page"] svg {
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------- Settings view */
+
+/* Its forms stop at 440px, so across the whole shell each card was mostly
+   empty: the view takes 70% of it, on the content's left edge as every view. */
+#view-account {
+  max-width: 70%;
+}
+
+@media (max-width: 760px) {
+  #view-account {
+    max-width: none;
+  }
+}
+
+/* The shortcuts sit beside the title, as Trades' status chips do, and wrap
+   under it on a narrow screen. */
+#view-account .toolbar__title {
+  margin-right: 0;
+}
+
+/* Settings' shortcuts take the accent: on hover, where the chips' own
+   sunken fill matched the bar behind them and showed nothing, and held on
+   the shortcut of the card being read (`aria-current`, `followJump`). */
+.acct-jumps .fchip {
+  --fc-soft: var(--accent-soft);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.acct-jumps .fchip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.acct-jumps .fchip[aria-current] {
+  background: var(--accent-soft);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+.acct-jumps .fchip[aria-current]:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft);
+}
+
+/* The title and its shortcuts stay under the header while the cards scroll,
+   so any card is one click away from anywhere on the page. The page's colour
+   behind them hides the cards passing under; the 12px above, taken back by
+   the negative margin, is the gap they keep from the header. Each card then
+   lands below the bar as well as the header (scroll-margin-top, on top of the
+   page's scroll-padding-top). Not on a phone: its header is already about
+   200px tall, and a second bar would leave little of the screen. */
+@media (min-width: 761px) {
+  #view-account > .toolbar {
+    position: sticky;
+    top: var(--header-h, 74px);
+    z-index: 30;
+    margin-top: -12px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 4px;
+    background: var(--bg);
+  }
+
+  #account-mount > .card {
+    scroll-margin-top: 64px;
+  }
+}
+
+.card__title[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.acct-form {
+  display: grid;
+  gap: 14px;
+  max-width: 440px;
+}
+
+.acct-form .form__actions {
+  justify-content: flex-start;
+}
+
+.acct-note {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  max-width: 64ch;
+}
+
+.acct-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.acct-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 0;
+  box-shadow: inset 0 1px 0 var(--hairline);
+}
+
+.acct-row:first-child {
+  box-shadow: none;
+}
+
+.acct-row__main {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.acct-row__title {
+  font-weight: 500;
+  /* A chat's title with no spaces ran out of its card on a phone and the
+     whole page scrolled sideways. */
+  overflow-wrap: anywhere;
+}
+
+.acct-row__meta {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.acct-row__actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* The chat's buttons drawn with an edge, and its label as a tinted chip with a
+   dot: as bare text beside a grey chip, which of the two could be pressed did
+   not show. The edge is the fields', as `.btn`'s own ring barely showed on the
+   dark card; the focus ring is restated, since these outrank it. */
+.acct-row__actions .btn--outline {
+  box-shadow: 0 0 0 1px var(--field-border);
+}
+
+.acct-row__actions .btn--outline:hover {
+  box-shadow: 0 0 0 1px var(--field-border-hover), 0 4px 10px rgba(0, 0, 0, 0.07);
+}
+
+.acct-row__actions .btn--outline:focus-visible {
+  box-shadow: 0 0 0 1px var(--field-border-hover), 0 0 0 4px var(--accent-soft);
+}
+
+.chip--alerts {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.chip--alerts::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+
+.acct-code {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-field);
+  background: var(--surface-sunken);
+  font-size: 13.5px;
+}
+
+.acct-code code {
+  font-size: 14px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+/* Well apart, so a camera held to one does not read the other. Narrower on a
+   phone, where the two still fit side by side. */
+.acct-code__qrs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px clamp(28px, 8vw, 96px);
+}
+
+.acct-qr {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.acct-qr a {
+  display: block;
+  border-radius: 8px;
+}
+
+.acct-qr__img {
+  display: block;
+  width: 136px;
+  height: 136px;
+  border-radius: 8px;
+}
+
+.acct-qr figcaption {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 180px;
+  text-align: center;
+  font-size: 12.5px;
+}
+
+.acct-qr figcaption span {
+  color: var(--text-muted);
+}
